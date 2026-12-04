@@ -201,12 +201,26 @@
     .mode-pill.active-K1    { background: rgba(245,158,11,0.18); color: #fbbf24; border-color: #f59e0b; }
     .mode-pill.active-MICRO { background: rgba(168,85,247,0.18); color: #c084fc; border-color: #a855f7; }
 
+    .case-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px;
+      scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+    }
+    .case-strip::-webkit-scrollbar { height: 5px; }
+    .case-strip::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 99px; }
     .case-chip {
-      padding: 8px 12px; border-radius: 11px; font-size: 12px; font-weight: 700; text-align: left;
+      min-width: 224px; max-width: 256px; flex-shrink: 0; scroll-snap-align: start;
+      padding: 8px 11px; border-radius: 11px; font-size: 12px; font-weight: 700; text-align: left;
       background: var(--surface); border: 1px solid var(--border); color: var(--muted); transition: all .15s;
     }
-    .case-chip.active { background: rgba(59,130,246,0.15); border-color: var(--primary); color: var(--fg); }
-    .case-chip.bad.active { background: rgba(239,68,68,0.15); border-color: var(--crimson); color: #fecaca; }
+    .case-chip.active { background: rgba(59,130,246,0.16); border-color: var(--primary); color: var(--fg); box-shadow: 0 0 0 1px rgba(59,130,246,0.35); }
+    .case-chip.bad.active { background: rgba(239,68,68,0.16); border-color: var(--crimson); color: #fecaca; box-shadow: 0 0 0 1px rgba(239,68,68,0.35); }
+    .filter-pill {
+      padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .filter-pill.on { background: rgba(59,130,246,0.16); border-color: var(--primary); color: #93c5fd; }
+    .filter-pill.on-pos { background: rgba(16,185,129,0.16); border-color: var(--emerald); color: #34d399; }
+    .filter-pill.on-neg { background: rgba(239,68,68,0.16); border-color: var(--crimson); color: #fca5a5; }
 
     .chart-wrap {
       position: relative; background: var(--surface); border: 1px solid var(--border);
@@ -388,10 +402,10 @@
             <div class="card" style="padding:11px 14px;">
               <div class="row-b wrap">
                 <div class="row wrap">
-                  <button id="mp-S1"    class="mode-pill active-S1" onclick="selectAtlasGroup('S1')">S1 收敛再启动 (4)</button>
-                  <button id="mp-A1"    class="mode-pill" onclick="selectAtlasGroup('A1')">A1 主升小分歧 (4)</button>
-                  <button id="mp-K1"    class="mode-pill" onclick="selectAtlasGroup('K1')">K1 高位大分歧空 (3)</button>
-                  <button id="mp-MICRO" class="mode-pill" onclick="selectAtlasGroup('MICRO')">微观承接与脏图 (4)</button>
+                  <button id="mp-S1"    class="mode-pill active-S1" onclick="selectAtlasGroup('S1')">S1 收敛再启动 (10)</button>
+                  <button id="mp-A1"    class="mode-pill" onclick="selectAtlasGroup('A1')">A1 主升小分歧 (10)</button>
+                  <button id="mp-K1"    class="mode-pill" onclick="selectAtlasGroup('K1')">K1 高位大分歧空 (8)</button>
+                  <button id="mp-MICRO" class="mode-pill" onclick="selectAtlasGroup('MICRO')">微观承接与脏图 (8)</button>
                 </div>
 
                 <div class="row wrap">
@@ -400,11 +414,26 @@
                   <button id="btnView15m"  class="btn btn-sm btn-ghost"   onclick="setChartLayout('15m')">单看 15m</button>
                   <button id="btnView5m"   class="btn btn-sm btn-ghost"   onclick="setChartLayout('5m')">单看 5m</button>
                   <button id="btnBlind"    class="btn btn-sm btn-amber"   onclick="toggleBlindMode()">🎯 开启盲测判单</button>
+                  <button id="btnRandBlind" class="btn btn-sm btn-ghost"  onclick="randomBlindCase()">🎲 随机盲测</button>
                 </div>
               </div>
 
-              <!-- Case Chips (Different Bar Counts + Positive/Negative) -->
-              <div id="caseChipBar" class="g4" style="margin-top:10px;"></div>
+              <!-- Sub-filter + Quick Prev/Next Strip -->
+              <div class="row-b wrap" style="margin-top:9px; padding-top:8px; border-top:1px solid var(--border);">
+                <div class="row wrap">
+                  <button id="flt-all" class="filter-pill on" onclick="setAtlasFilter('all')">全部</button>
+                  <button id="flt-pos" class="filter-pill" onclick="setAtlasFilter('pos')">✅ 仅看正例</button>
+                  <button id="flt-neg" class="filter-pill" onclick="setAtlasFilter('neg')">❌ 仅看反例</button>
+                  <span id="caseCountText" class="xs muted mono" style="margin-left:4px;"></span>
+                </div>
+                <div class="row">
+                  <button class="btn btn-sm btn-ghost" style="min-height:28px;padding:3px 9px;" onclick="stepCase(-1)">◀ 上一例</button>
+                  <button class="btn btn-sm btn-ghost" style="min-height:28px;padding:3px 9px;" onclick="stepCase(1)">下一例 ▶</button>
+                </div>
+              </div>
+
+              <!-- Case Chips (Horizontal Swipeable Strip on iPad) -->
+              <div id="caseChipBar" class="case-strip" style="margin-top:8px;"></div>
             </div>
 
             <!-- Blind Mode Prompt Banner -->
@@ -1009,6 +1038,7 @@
     const ui = {
       tab: 'atlas',
       atlasGroup: 'S1',
+      atlasFilter: 'all', // all | pos | neg
       caseId: CASES[0] ? CASES[0].id : '',
       layout: 'dual', // dual | 4h | 15m | 5m
       rightTf: '15m', // 15m | 5m
@@ -1181,6 +1211,34 @@
     // ==================== REAL K-LINE CANVAS ENGINE ====================
     function currentCase() { return CASES.find(c => c.id === ui.caseId) || CASES[0]; }
 
+    function getFilteredGroupCases() {
+      const grpList = CASES.filter(c => c.group === ui.atlasGroup);
+      if (ui.blindMode || ui.atlasFilter === 'all') return grpList;
+      return grpList.filter(c => ui.atlasFilter === 'pos' ? c.isPositive : !c.isPositive);
+    }
+
+    function updateAtlasCounts() {
+      const names = { S1: 'S1 收敛再启动', A1: 'A1 主升小分歧', K1: 'K1 高位大分歧空', MICRO: '微观承接与脏图' };
+      ['S1','A1','K1','MICRO'].forEach(g => {
+        const cnt = CASES.filter(c => c.group === g).length;
+        const el = document.getElementById('mp-' + g);
+        if (el) el.textContent = `${names[g]} (${cnt})`;
+      });
+    }
+
+    function setAtlasFilter(f) {
+      playTone('click');
+      stopAutoPlay();
+      ui.atlasFilter = f;
+      const grpList = CASES.filter(c => c.group === ui.atlasGroup);
+      const list = getFilteredGroupCases();
+      if (list.length && !list.some(c => c.id === ui.caseId)) {
+        ui.caseId = list[0].id;
+      }
+      renderCaseChips();
+      loadCurrentCase();
+    }
+
     function selectAtlasGroup(grp) {
       playTone('click');
       stopAutoPlay();
@@ -1189,7 +1247,7 @@
         const el = document.getElementById('mp-' + g);
         el.className = 'mode-pill' + (g === grp ? ' active-' + g : '');
       });
-      const list = CASES.filter(c => c.group === grp);
+      const list = getFilteredGroupCases();
       if (list.length && !list.some(c => c.id === ui.caseId)) {
         ui.caseId = list[0].id;
       }
@@ -1198,18 +1256,74 @@
     }
 
     function renderCaseChips() {
-      const list = CASES.filter(c => c.group === ui.atlasGroup);
-      document.getElementById('caseChipBar').innerHTML = list.map((c, idx) => {
+      const grpList = CASES.filter(c => c.group === ui.atlasGroup);
+      const posCnt = grpList.filter(c => c.isPositive).length;
+      const negCnt = grpList.length - posCnt;
+      const fAll = document.getElementById('flt-all');
+      const fPos = document.getElementById('flt-pos');
+      const fNeg = document.getElementById('flt-neg');
+      if (fAll && fPos && fNeg) {
+        fAll.textContent = `全部 (${grpList.length})`;
+        fPos.textContent = `✅ 正例 (${posCnt})`;
+        fNeg.textContent = `❌ 反例 (${negCnt})`;
+        fAll.className = 'filter-pill' + ((ui.blindMode || ui.atlasFilter === 'all') ? ' on' : '');
+        fPos.className = 'filter-pill' + (!ui.blindMode && ui.atlasFilter === 'pos' ? ' on-pos' : '');
+        fNeg.className = 'filter-pill' + (!ui.blindMode && ui.atlasFilter === 'neg' ? ' on-neg' : '');
+        fPos.style.opacity = ui.blindMode ? '0.45' : '1';
+        fNeg.style.opacity = ui.blindMode ? '0.45' : '1';
+      }
+
+      const list = getFilteredGroupCases();
+      const curPos = Math.max(0, list.findIndex(c => c.id === ui.caseId));
+      const cntEl = document.getElementById('caseCountText');
+      if (cntEl) cntEl.textContent = `当前第 ${curPos + 1}/${list.length} 例 · 全库 ${CASES.length} 组真 K（左右滑动选例）`;
+
+      const bar = document.getElementById('caseChipBar');
+      bar.innerHTML = list.map((c, idx) => {
         const active = c.id === ui.caseId;
         const label = ui.blindMode ? `🎯 盲测样本 #${idx + 1} (${c.barsTag.split('·')[0].trim()})` : c.shortTitle;
+        const rTag = ui.blindMode ? '' : (c.isPositive
+          ? `<span class="mono" style="color:#34d399;font-size:11px;">+${c.mfeR}R</span>`
+          : `<span class="mono" style="color:#f87171;font-size:11px;">${c.maeR}R</span>`);
         const sub = ui.blindMode ? '隐藏答案 · 请先看真 K 判断' : `${c.symbol} · ${c.barsTag}`;
         return `
-          <button class="case-chip ${!c.isPositive && !ui.blindMode ? 'bad' : ''} ${active ? 'active' : ''}" onclick="selectCase('${c.id}')">
-            <div>${label}</div>
-            <div class="xs muted" style="margin-top:2px; font-weight:500;">${sub}</div>
+          <button id="chip-${c.id}" class="case-chip ${!c.isPositive && !ui.blindMode ? 'bad' : ''} ${active ? 'active' : ''}" onclick="selectCase('${c.id}')">
+            <div class="row-b" style="gap:6px;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
+              ${rTag}
+            </div>
+            <div class="xs muted" style="margin-top:3px; font-weight:500; overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sub}</div>
           </button>
         `;
       }).join('');
+      const actEl = document.getElementById('chip-' + ui.caseId);
+      if (actEl) actEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+
+    function stepCase(delta) {
+      const list = getFilteredGroupCases();
+      if (!list.length) return;
+      const idx = list.findIndex(c => c.id === ui.caseId);
+      const next = list[(idx + delta + list.length) % list.length];
+      selectCase(next.id);
+    }
+
+    function randomBlindCase() {
+      playTone('click');
+      stopAutoPlay();
+      if (!CASES.length) return;
+      if (!ui.blindMode) {
+        ui.blindMode = true;
+        const b = document.getElementById('btnBlind');
+        b.className = 'btn btn-sm btn-red';
+        b.textContent = '退出盲测模式';
+      }
+      const pool = CASES.filter(c => c.id !== ui.caseId);
+      const pick = pool[Math.floor(Math.random() * pool.length)] || CASES[0];
+      ui.atlasFilter = 'all';
+      ui.caseId = pick.id;
+      selectAtlasGroup(pick.group);
+      showToast(`🎲 已随机抽取盲测真 K（全库 ${CASES.length} 组题库）`);
     }
 
     function selectCase(id) {
@@ -1224,6 +1338,7 @@
     function jumpToCase(id) {
       const c = CASES.find(x => x.id === id);
       if (!c) return;
+      ui.atlasFilter = 'all';
       ui.caseId = id;
       ui.blindMode = false;
       document.getElementById('btnBlind').className = 'btn btn-sm btn-amber';
@@ -1235,8 +1350,12 @@
 
     function flipContrastCase() {
       const cur = currentCase();
+      ui.atlasFilter = 'all';
       const siblings = CASES.filter(c => c.group === cur.group && c.isPositive !== cur.isPositive);
-      if (siblings.length) selectCase(siblings[0].id);
+      if (siblings.length) {
+        const pick = siblings[Math.floor(Math.random() * siblings.length)];
+        selectCase(pick.id);
+      }
     }
 
     function setChartLayout(lay) {
@@ -1507,9 +1626,16 @@
           ctx.setLineDash([4, 3]);
           ctx.strokeRect(zx1, padT, zx2 - zx1, plotH);
           ctx.setLineDash([]);
-          ctx.fillStyle = '#60a5fa';
+          // Place zoom badge cleanly at bottom-left above volume bars so it never overlaps T1/T2 labels
+          const zTxt = '右侧 15m 放大区';
           ctx.font = 'bold 11px sans-serif';
-          ctx.fillText('右侧 15m 放大区', zx1 + 4, padT + 13);
+          const zw = ctx.measureText(zTxt).width + 10;
+          const zbx = Math.max(padL + 2, Math.min(zx1 + 4, W - padR - zw - 4));
+          const zby = padT + plotH - volH - 22;
+          ctx.fillStyle = 'rgba(10,14,22,0.88)';
+          ctx.fillRect(zbx - 3, zby - 11, zw, 15);
+          ctx.fillStyle = '#60a5fa';
+          ctx.fillText(zTxt, zbx + 2, zby);
         }
       }
 
@@ -1545,13 +1671,26 @@
         ctx.fillStyle = 'rgba(16,185,129,0.07)';
         ctx.fillRect(tx, Math.min(yT1, yT2), rx - tx, Math.abs(yT2 - yT1));
 
-        // Lines & labels
+        // Lines & collision-free pill labels
+        const usedLabelYs = [];
         const drawLvl = (y, col, txt) => {
           if (y < padT || y > padT + plotH - volH) return;
           ctx.strokeStyle = col; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.moveTo(tx, y); ctx.lineTo(rx, y); ctx.stroke();
-          ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif';
-          ctx.fillText(txt, tx + 6, y - 3);
+          ctx.font = 'bold 11px sans-serif';
+          const tw = ctx.measureText(txt).width + 8;
+          let ly = y - 4;
+          for (let tries = 0; tries < 4; tries++) {
+            if (usedLabelYs.some(u => Math.abs(u - ly) < 14)) ly -= 14;
+            else break;
+          }
+          ly = Math.max(padT + 12, Math.min(padT + plotH - volH - 4, ly));
+          usedLabelYs.push(ly);
+          const lx = Math.max(padL + 4, Math.min(tx + 6, rx - tw - 2));
+          ctx.fillStyle = 'rgba(10,14,22,0.86)';
+          ctx.fillRect(lx - 3, ly - 11, tw, 14);
+          ctx.fillStyle = col;
+          ctx.fillText(txt, lx + 1, ly);
         };
         drawLvl(yS,  '#f87171', `止损 -1R (${c.slPct}%)`);
         drawLvl(yT1, '#34d399', 'T1 +1.5R (平半保本)');
@@ -2060,6 +2199,7 @@
     renderPilot();
     renderChaos();
     updateRuler();
+    updateAtlasCounts();
     selectAtlasGroup('S1');
     tickClock();
   </script>
