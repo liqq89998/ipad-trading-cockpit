@@ -1,7 +1,8 @@
-const CACHE_NAME = 'trading-cockpit-v1.1.0';
+const CACHE_NAME = 'trading-atlas-v2.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './klines-data.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -27,7 +28,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  // Navigation requests (e.g. launching iPad Home Screen PWA completely offline)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       caches.match('./index.html').then((cachedPage) => {
@@ -46,7 +46,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: Cache-First with silent background refresh
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
