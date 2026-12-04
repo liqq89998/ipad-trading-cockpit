@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="交易驾驶舱" />
+  <meta name="theme-color" content="#090b10" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>S1·A1·K1 交易纪律驾驶舱</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --sidebar: #0d1119;
+      --card: #121723;
+      --surface: #0b0f17;
+      --border: #1e2638;
+      --border-strong: #2c3750;
+      --fg: #eef2f8;
+      --muted: #8b97ad;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 16px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    body.oled {
+      --bg: #000000;
+      --sidebar: #050608;
+      --card: #0a0c11;
+      --surface: #030406;
+      --border: #161b26;
+      --border-strong: #232b3d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input, textarea, select {
+      -webkit-user-select: text;
+      user-select: text;
+      font-family: inherit;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+      border: 2px solid transparent;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .app-shell.glow-normal { border-color: rgba(16, 185, 129, 0.22); }
+    .app-shell.glow-warn   { border-color: rgba(245, 158, 11, 0.85); box-shadow: inset 0 0 28px rgba(245, 158, 11, 0.14); }
+    .app-shell.glow-danger { border-color: rgba(239, 68, 68, 0.9); box-shadow: inset 0 0 32px rgba(239, 68, 68, 0.18); }
+
+    /* Top Status Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .top-left, .top-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .clock-wrap { display: flex; flex-direction: column; }
+    .clock-time { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+    .clock-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .divider-v { width: 1px; height: 32px; background: var(--border); }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .stat-pill .lbl { font-size: 12px; color: var(--muted); }
+    .stat-pill .val { font-size: 16px; font-weight: 800; }
+
+    .regime-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .regime-btn {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .regime-btn.active-bull  { background: rgba(16,185,129,0.16); color: #34d399; border-color: rgba(16,185,129,0.5); }
+    .regime-btn.active-indep { background: rgba(59,130,246,0.16); color: #60a5fa; border-color: rgba(59,130,246,0.5); }
+    .regime-btn.active-chop  { background: rgba(245,158,11,0.18); color: #fbbf24; border-color: rgba(245,158,11,0.55); }
+    .regime-btn.active-crash { background: rgba(239,68,68,0.18);  color: #f87171; border-color: rgba(239,68,68,0.55); }
+
+    .regime-banner {
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .regime-banner.show { display: flex; }
+    .regime-banner.warn { background: rgba(245,158,11,0.14); color: #fbbf24; }
+    .regime-banner.danger { background: rgba(239,68,68,0.16); color: #fca5a5; }
+
+    /* Active Position Bar */
+    .pos-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(59,130,246,0.13);
+      border-bottom: 1px solid rgba(59,130,246,0.35);
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+    .pos-bar.show { display: flex; }
+    .pos-bar.breakeven { background: rgba(16,185,129,0.13); border-bottom-color: rgba(16,185,129,0.4); }
+
+    /* Body Layout */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Navigation Rail */
+    .nav-rail {
+      width: 82px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 8px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      width: 66px;
+      min-height: 58px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .nav-btn .ico { font-size: 20px; line-height: 1; }
+    .nav-btn:hover { background: var(--card); color: var(--fg); }
+    .nav-btn.active { background: var(--primary); color: #ffffff; box-shadow: 0 4px 14px rgba(59,130,246,0.35); }
+    .nav-spacer { flex: 1; }
+    .nav-danger {
+      background: rgba(239,68,68,0.14);
+      border: 1px solid rgba(239,68,68,0.4);
+      color: #f87171;
+    }
+    .nav-ambient {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Main Scroll Area */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Grids & Cards */
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .wrap { flex-wrap: wrap; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .subcard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    h3 { margin: 0; font-size: 14px; font-weight: 700; }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+    .xs { font-size: 12px; }
+    .sm { font-size: 13px; }
+    .lg { font-size: 18px; }
+    .xl { font-size: 24px; }
+    .bold { font-weight: 700; }
+
+    /* Pills & Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .b-primary { background: rgba(59,130,246,0.16); color: #60a5fa; border: 1px solid rgba(59,130,246,0.35); }
+    .b-success { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.38); }
+    .b-warning { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.40); }
+    .b-danger  { background: rgba(239,68,68,0.16);  color: #f87171; border: 1px solid rgba(239,68,68,0.40); }
+    .b-muted   { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+    /* Buttons */
+    .btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 12px; border-radius: 10px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #052e1e; }
+    .btn-danger  { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.45); }
+    .btn-warning { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+    .btn-ghost   { background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); }
+    .btn-dashed  { background: transparent; color: var(--muted); border: 1px dashed var(--border-strong); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-full { width: 100%; }
+
+    /* Mode Selector & Checks */
+    .mode-card {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .mode-card:hover { border-color: var(--border-strong); }
+    .mode-card.sel-S1 { background: rgba(59,130,246,0.16); border-color: #3b82f6; }
+    .mode-card.sel-A1 { background: rgba(16,185,129,0.16); border-color: #10b981; }
+    .mode-card.sel-K1 { background: rgba(245,158,11,0.16); border-color: #f59e0b; }
+
+    .check-row {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .check-row.checked {
+      background: rgba(16,185,129,0.14);
+      border-color: rgba(16,185,129,0.5);
+      color: #d1fae5;
+    }
+    .check-row.flagged {
+      background: rgba(239,68,68,0.16);
+      border-color: rgba(239,68,68,0.5);
+      color: #fee2e2;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+      transition: width 0.3s ease;
+    }
+
+    /* Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 8px;
+      padding: 0;
+      border: none;
+      border-radius: 999px;
+      background: var(--border-strong);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 3px solid #fff;
+      cursor: pointer;
+    }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 6px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; font-size: 12px; }
+    td { padding: 9px 6px; border-bottom: 1px solid var(--border); }
+
+    /* Sub Tabs */
+    .subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .subtab {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .subtab.active { background: rgba(59,130,246,0.18); color: #60a5fa; border-color: rgba(59,130,246,0.5); }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+
+    .modal-bg { background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px); }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+
+    /* Fullscreen Red Cooldown Lock */
+    .cooldown-overlay {
+      background: radial-gradient(circle at center, rgba(127, 29, 29, 0.35), #070406 75%);
+      backdrop-filter: blur(10px);
+    }
+    .cooldown-box {
+      width: 100%;
+      max-width: 560px;
+      background: #12090c;
+      border: 2px solid var(--danger);
+      border-radius: 28px;
+      padding: 30px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(239, 68, 68, 0.25);
+    }
+    .cooldown-digits {
+      font-size: 76px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #f87171;
+      letter-spacing: -0.02em;
+      margin: 14px 0;
+    }
+    .hold-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      min-height: 48px;
+      border-radius: 14px;
+      background: #1a1014;
+      border: 1px solid rgba(239,68,68,0.35);
+      color: #9ca3af;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .hold-bar {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0%;
+      background: rgba(239,68,68,0.45);
+    }
+
+    /* Ambient Always-On Burn-in Safe Clock */
+    .ambient-overlay {
+      background: #000000;
+      text-align: center;
+      cursor: pointer;
+    }
+    .ambient-inner {
+      max-width: 680px;
+      transition: transform 2s ease-in-out;
+    }
+    .ambient-clock {
+      font-size: 108px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: rgba(238, 242, 248, 0.86);
+      line-height: 1;
+    }
+
+    /* Alert box */
+    .alert-box {
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .alert-danger { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; }
+    .alert-warn   { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.45); color: #fde68a; }
+    .alert-success{ background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.45); color: #a7f3d0; }
+
+    /* Responsive fallback for portrait iPad / phone */
+    @media (max-width: 960px) {
+      .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 12; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .workspace { flex-direction: column; }
+      .nav-rail {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-around;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 6px;
+      }
+      .nav-spacer, .nav-ambient, .nav-danger { display: none; }
+      .nav-btn { width: auto; flex: 1; min-height: 48px; }
+      .ambient-clock { font-size: 68px; }
+      .cooldown-digits { font-size: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="appShell" class="app-shell glow-normal">
+
+    <!-- ==================== TOP GLOBAL BAR ==================== -->
+    <header class="topbar">
+      <div class="top-left">
+        <div class="clock-wrap">
+          <div id="liveClock" class="clock-time tabular">--:--</div>
+          <div id="sessionSub" class="clock-sub">1R = 0.5U · 5x</div>
+        </div>
+        <div class="divider-v"></div>
+        <div class="stat-pill">
+          <span class="lbl">今日剩余</span>
+          <span id="quotaVal" class="val tabular" style="color:var(--success)">2 / 2 单</span>
+        </div>
+        <div class="stat-pill">
+          <span class="lbl">K1 副业</span>
+          <span id="k1Val" class="val tabular">0 / 1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="lbl">今日净 R</span>
+          <span id="todayRVal" class="val tabular">+0.0R</span>
+        </div>
+        <div class="stat-pill" id="wakePill" title="点击切换防息屏常亮">
+          <span class="lbl">常亮</span>
+          <span id="wakeStatus" class="xs bold" style="color:var(--success)">● 已激活</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="regime-group">
+          <span class="xs muted">BTC四级温度:</span>
+          <button id="rb-bull"  class="regime-btn" onclick="setRegime('bull')">🟢 顺风(2单)</button>
+          <button id="rb-indep" class="regime-btn" onclick="setRegime('indep')">🔵 弱市独立(2单)</button>
+          <button id="rb-chop"  class="regime-btn" onclick="setRegime('chop')">🟡 中性绞肉(限1)</button>
+          <button id="rb-crash" class="regime-btn" onclick="setRegime('crash')">🔴 急跌(禁多)</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic BTC Warning Banner -->
+    <div id="regimeBanner" class="regime-banner"></div>
+
+    <!-- Active Position Management Bar (Turtle correlation guard + 1-min habit) -->
+    <div id="activePosBar" class="pos-bar">
+      <div class="row wrap">
+        <span class="badge b-primary" id="posBadge">持仓中</span>
+        <strong id="posSummary">BTWUSDT · S1 · 20U (5x)</strong>
+        <span id="posRiskNote" class="xs muted">⚠️ 未推保本前建议勿同时开第 2 个同向相关山寨多单</span>
+      </div>
+      <div class="row">
+        <button id="btnMarkBE" class="btn btn-sm btn-ghost" onclick="markBreakeven()">🛡️ 到达 +1.5R · 标记已推保本</button>
+        <button class="btn btn-sm btn-primary" onclick="closeActivePosToLog()">✅ 平仓去记 1 分钟复盘</button>
+      </div>
+    </div>
+
+    <!-- ==================== WORKSPACE ==================== -->
+    <div class="workspace">
+
+      <!-- Left Navigation Rail -->
+      <nav class="nav-rail">
+        <button id="nav-cockpit"  class="nav-btn active" onclick="switchTab('cockpit')"><span class="ico">🧭</span><span>主屏</span></button>
+        <button id="nav-gate"     class="nav-btn" onclick="switchTab('gate')"><span class="ico">🛡️</span><span>安检门</span></button>
+        <button id="nav-playbook" class="nav-btn" onclick="switchTab('playbook')"><span class="ico">📐</span><span>术法库</span></button>
+        <button id="nav-log"      class="nav-btn" onclick="switchTab('log')"><span class="ico">📊</span><span>30笔关</span></button>
+        <button id="nav-settings" class="nav-btn" onclick="switchTab('settings')"><span class="ico">⚙️</span><span>设置</span></button>
+        <div class="nav-spacer"></div>
+        <button class="nav-btn nav-ambient" onclick="openAmbient()"><span class="ico">🌙</span><span>待机屏</span></button>
+        <button class="nav-btn nav-danger" onclick="promptStopLossLock()"><span class="ico">🛑</span><span>刚止损</span></button>
+      </nav>
+
+      <!-- Main Content -->
+      <main class="main-area" id="mainArea">
+
+        <!-- ==================== TAB 1: COCKPIT ==================== -->
+        <section id="tab-cockpit" class="tab-pane active">
+          <div class="grid-12">
+
+            <!-- Left 4: Watchlist (Hard Cap 3) -->
+            <div class="col-4 stack">
+              <div class="card stack" style="flex:1;">
+                <div class="row-between">
+                  <div>
+                    <h2>核心观察池（上限 3 币）</h2>
+                    <p class="xs muted" style="margin-top:2px;">30d峰值 ≥1亿U · 活跃 ≥3000万U</p>
+                  </div>
+                  <span id="poolBadge" class="badge b-primary tabular">0 / 3</span>
+                </div>
+
+                <div id="watchlistBox" class="stack"></div>
+
+                <button id="btnOpenAddCoin" class="btn btn-dashed btn-full" onclick="openAddCoinModal()">+ 添加亿级核心币</button>
+                <div class="xs muted">🔒 设好 4H/15m 警报立刻关涨幅榜 · 没结构直接空仓</div>
+              </div>
+            </div>
+
+            <!-- Middle 5: 30-Trade Gate Progress + 3 Modes Cheat Sheet -->
+            <div class="col-5 stack">
+              <div class="card stack">
+                <div class="row-between wrap">
+                  <div>
+                    <div id="stageTitle" class="xs bold" style="color:var(--primary)">第一关：守纯度（只看合规，不管盈亏）</div>
+                    <div class="lg bold tabular" style="margin-top:4px;">
+                      已打卡 <span id="stageDone">0</span> / 30 笔 · 合规率 <span id="stageComp" style="color:var(--success)">100%</span>
+                    </div>
+                  </div>
+                  <button class="btn btn-primary" onclick="openGate('', 'S1')">🛡️ 准备开单 (60s安检)</button>
+                </div>
+                <div class="progress-track"><div id="stageBar" class="progress-fill" style="width:0%"></div></div>
+                <div class="row-between xs muted">
+                  <span>1–10 守纯度</span>
+                  <span>11–20 拿节奏</span>
+                  <span>21–30 验净 R → 升档 1R</span>
+                </div>
+              </div>
+
+              <div class="card stack" style="flex:1;">
+                <div class="row-between wrap">
+                  <h2>唯一允许三模式速查</h2>
+                  <span class="badge b-danger">🚫 禁追盘整刚破阳线 (PF 0.25)</span>
+                </div>
+
+                <div class="subcard" style="cursor:pointer" onclick="openGate('', 'S1')">
+                  <div class="row-between">
+                    <strong style="color:#60a5fa">S1 · 核心大结构收敛再启动</strong>
+                    <span class="xs muted tabular">PF 3.0+ · 空间 ≥2.5R</span>
+                  </div>
+                  <p class="xs muted" style="margin-top:6px;">开仓前已列核心 · 4H 整理末期/二波（箱体/三角/略倾旗形皆可）· 15m 成熟 · 5m 防守承接。<strong style="color:var(--fg)">+1.5R平50%保本 → +3.5R平30% → 留20% 4H肥尾</strong></p>
+                </div>
+
+                <div class="subcard" style="cursor:pointer" onclick="openGate('', 'A1')">
+                  <div class="row-between">
+                    <strong style="color:#34d399">A1 · 主升小分歧承接（限第 1/2 次）</strong>
+                    <span class="xs muted tabular">WR 55%+ · 空间 ≥2.5R</span>
+                  </div>
+                  <p class="xs muted" style="margin-top:6px;">4H 主升先确立 · 独立回踩防守有效 · 15m 收回 · 5m A-B-C 拐头。<strong style="color:var(--fg)">严卡 1R 不扛单 · 成交切 15m 吃 1.5–3h 波段</strong></p>
+                </div>
+
+                <div class="subcard" style="cursor:pointer" onclick="openGate('', 'K1')">
+                  <div class="row-between">
+                    <strong style="color:#fbbf24">K1 · 高位五浪末端大分歧空（副业限1单）</strong>
+                    <span class="xs muted tabular">只吃第一段 · 空间 ≥2.0R</span>
+                  </div>
+                  <p class="xs muted" style="margin-top:6px;">4H 高位真实转弱（禁左侧猜顶）· 15m 反抽失败 · 5m 受阻。<strong style="color:var(--fg)">重站反抽高点极速砍 · +1.5R平60% · 不留长尾仓</strong></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 3: Data Confidence Anchor + Anti-Tilt Shortcuts -->
+            <div class="col-3 stack">
+              <div class="card stack" style="flex:1; justify-content:space-between;">
+                <div>
+                  <div class="row-between" style="margin-bottom:8px;">
+                    <span class="xs bold muted">自信心实盘锚点</span>
+                    <button class="xs bold" style="color:var(--primary)" onclick="nextAnchor()">换一条 →</button>
+                  </div>
+                  <span id="ancBadge" class="badge b-primary" style="margin-bottom:8px;">浪浪 4,808 笔实证</span>
+                  <h2 id="ancTitle" style="margin-bottom:8px; line-height:1.35;"></h2>
+                  <p id="ancBody" class="xs muted" style="line-height:1.65;"></p>
+                </div>
+                <div id="ancDots" class="row" style="padding-top:10px; border-top:1px solid var(--border);"></div>
+              </div>
+
+              <div class="card stack">
+                <h3>盘中防破戒快检</h3>
+                <button class="btn btn-ghost btn-full" style="justify-content:space-between" onclick="switchTab('playbook'); setPlaybookTab('chaos')">
+                  <span>🚩 结构混乱红旗自检</span><span class="muted">≥3条关图 →</span>
+                </button>
+                <button class="btn btn-ghost btn-full" style="justify-content:space-between" onclick="switchTab('playbook'); setPlaybookTab('abcd')">
+                  <span>📐 A-B-C-D 承接演化图</span><span class="muted">不抢A脚 →</span>
+                </button>
+                <button class="btn btn-ghost btn-full" style="justify-content:space-between" onclick="switchTab('playbook'); setPlaybookTab('mantra')">
+                  <span>📜 一页盘中校准词</span><span class="muted">稳心态 →</span>
+                </button>
+                <button class="btn btn-danger btn-full" onclick="triggerCooldown(1440, '主动封盘 · 24h 冷静锁', '')">
+                  🔒 手痒/违规？立即锁 24h
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: 60s GATE + 1R CALC ==================== -->
+        <section id="tab-gate" class="tab-pane">
+          <div class="grid-12">
+
+            <!-- Left 7: Mode & 6 Hard Checks -->
+            <div class="col-7 card stack">
+              <div class="row-between wrap" style="padding-bottom:10px; border-bottom:1px solid var(--border);">
+                <div>
+                  <h2>🛡️ 开仓前 60 秒二元安检门</h2>
+                  <p class="xs muted">6 项全勾且止损合规才点亮批准键 · 拒绝一切自我合理化</p>
+                </div>
+                <div class="row">
+                  <span class="xs muted">标的</span>
+                  <input id="gateSym" type="text" value="BTWUSDT" style="width:128px; font-weight:700; text-transform:uppercase;" oninput="evaluateGate()" />
+                </div>
+              </div>
+
+              <div id="symLockWarn" class="alert-box alert-danger" style="display:none;"></div>
+
+              <div class="grid-3">
+                <button id="gm-S1" class="mode-card" onclick="selectGateMode('S1')">
+                  <div class="bold sm">S1 收敛再启动</div>
+                  <div class="xs muted" style="margin-top:2px;">多头王牌 · 空间≥2.5R</div>
+                </button>
+                <button id="gm-A1" class="mode-card" onclick="selectGateMode('A1')">
+                  <div class="bold sm">A1 小分歧承接</div>
+                  <div class="xs muted" style="margin-top:2px;">限第1/2次 · ≥2.5R</div>
+                </button>
+                <button id="gm-K1" class="mode-card" onclick="selectGateMode('K1')">
+                  <div class="bold sm">K1 高位大分歧空</div>
+                  <div class="xs muted" style="margin-top:2px;">副业限1单 · ≥2.0R</div>
+                </button>
+              </div>
+
+              <div id="gateCheckBox" class="stack" style="gap:8px;"></div>
+
+              <div class="row-between xs muted" style="padding-top:8px; border-top:1px solid var(--border);">
+                <span id="gateCountText" class="bold tabular">已通过 0 / 6 项</span>
+                <button class="xs bold" style="color:var(--primary)" onclick="resetGate()">重置全部勾选</button>
+              </div>
+            </div>
+
+            <!-- Right 5: 1R Calculator & Exact Price Levels -->
+            <div class="col-5 card stack" style="justify-content:space-between;">
+              <div class="stack">
+                <div class="row-between">
+                  <h2>🧮 1R 自动算仓 & 三段挂单仪</h2>
+                  <span id="calcCfgBadge" class="badge b-primary mono">1R=0.5U · 5x</span>
+                </div>
+
+                <!-- Optional Exact Price Entry -> Stop -->
+                <div class="subcard stack" style="gap:8px;">
+                  <div class="row-between">
+                    <span class="xs bold">方式 A（可选）：填精确价位自动算幅度与目标价</span>
+                    <button class="xs" style="color:var(--primary)" onclick="clearPriceInputs()">清空</button>
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <div class="xs muted" style="margin-bottom:4px;">计划入场价</div>
+                      <input id="inEntryPrice" type="number" step="any" placeholder="例: 2.30" style="width:100%" oninput="calcFromPrices()" />
+                    </div>
+                    <div>
+                      <div class="xs muted" style="margin-bottom:4px;">结构失效止损价</div>
+                      <input id="inStopPrice" type="number" step="any" placeholder="例: 2.242" style="width:100%" oninput="calcFromPrices()" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick % Slider -->
+                <div>
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <span class="xs muted">方式 B：快选结构止损幅度（红线 1.0% ～ 4.0%）</span>
+                    <span id="slValText" class="lg bold mono" style="color:var(--primary)">2.5%</span>
+                  </div>
+                  <input id="slRange" type="range" min="0.5" max="6.0" step="0.1" value="2.5" oninput="onSliderChange()" />
+                  <div class="grid-6" style="margin-top:8px;">
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(1.2)">1.2%</button>
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(1.8)">1.8%</button>
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(2.5)">2.5%</button>
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(3.0)">3.0%</button>
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(3.8)">3.8%</button>
+                    <button class="btn btn-sm btn-ghost mono" onclick="setSlQuick(5.5)">5.5%</button>
+                  </div>
+                  <div id="slWarn" class="alert-box alert-danger" style="display:none; margin-top:8px;"></div>
+                </div>
+
+                <!-- Big Readout -->
+                <div class="grid-2">
+                  <div class="subcard">
+                    <div class="xs muted">名义仓位 (1R ÷ SL%)</div>
+                    <div id="outNotional" class="xl bold mono" style="margin-top:4px;">20.0 U</div>
+                    <div id="outQty" class="xs muted mono" style="margin-top:2px;">填入场价可算精确币数</div>
+                  </div>
+                  <div class="subcard">
+                    <div class="xs muted"><span id="outLevLbl">5x</span> 保证金 / 硬止损额</div>
+                    <div id="outMargin" class="xl bold mono" style="margin-top:4px;">4.00 U</div>
+                    <div id="outMaxLoss" class="xs mono" style="color:var(--danger); margin-top:2px;">最大亏 -0.50 U (-1R)</div>
+                  </div>
+                </div>
+
+                <!-- 3-Stage Exit Output -->
+                <div class="subcard stack" style="gap:6px;">
+                  <div class="row-between">
+                    <span class="xs bold">成交 1 分钟内三段退出指令</span>
+                    <span id="outSpaceReq" class="xs bold mono" style="color:var(--success)">空间 ≥ +6.25%</span>
+                  </div>
+                  <div id="outExitRows" class="stack xs" style="gap:5px;"></div>
+                </div>
+              </div>
+
+              <div class="stack" style="gap:8px;">
+                <button id="btnApprove" class="btn btn-full" disabled onclick="approveTrade()">🔒 请完成左侧 6 项安检</button>
+                <div id="gateResultToast" class="alert-box alert-success" style="display:none;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: PLAYBOOK ==================== -->
+        <section id="tab-playbook" class="tab-pane">
+          <div class="subtabs">
+            <button id="pt-abcd"   class="subtab active" onclick="setPlaybookTab('abcd')">📐 A-B-C-D 承接演化</button>
+            <button id="pt-modes"  class="subtab" onclick="setPlaybookTab('modes')">⚔️ S1 / A1 / K1 详解</button>
+            <button id="pt-stages" class="subtab" onclick="setPlaybookTab('stages')">🗺️ 市场 8 阶段地图</button>
+            <button id="pt-chaos"  class="subtab" onclick="setPlaybookTab('chaos')">🚩 结构混乱红旗自检</button>
+            <button id="pt-mantra" class="subtab" onclick="setPlaybookTab('mantra')">📜 一页校准词</button>
+          </div>
+
+          <!-- Sub 1: ABCD -->
+          <div id="pp-abcd" class="grid-12">
+            <div class="col-7 card stack">
+              <div>
+                <h2>标准 A-B-C-D 承接演化（6 步读懂主力接盘）</h2>
+                <p class="xs muted" style="margin-top:2px;">先等价格跌入 15m 作战区 → 踩 A 不抢 → 弹 B → 二测 C 砸不穿 → 破 B（强势进）或踩 D（稳健进）</p>
+              </div>
+              <div class="subcard">
+                <svg viewBox="0 0 600 195" style="width:100%; height:190px; display:block;">
+                  <rect x="18" y="130" width="564" height="44" rx="8" fill="#10b981" fill-opacity="0.11" />
+                  <line x1="18" y1="130" x2="582" y2="130" stroke="#10b981" stroke-dasharray="5,5" stroke-width="1.4" opacity="0.65"/>
+                  <text x="28" y="164" fill="#34d399" font-size="12" font-weight="700">15min 承接作战区域（未进区前不数 5m A-B-C）</text>
+                  <line x1="185" y1="80" x2="500" y2="80" stroke="#3b82f6" stroke-dasharray="4,4" stroke-width="1.3" opacity="0.75"/>
+                  <polyline points="32,36 115,148 205,80 288,136 385,52 448,80 552,24" fill="none" stroke="#eef2f8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="248" y1="154" x2="346" y2="154" stroke="#ef4444" stroke-width="2.2"/>
+                  <text x="255" y="170" fill="#f87171" font-size="12" font-weight="700">硬止损 (C下方)</text>
+                  <circle cx="115" cy="148" r="5" fill="#8b97ad"/><text x="86" y="138" fill="#cbd5e1" font-size="12" font-weight="700">A 第一脚(不抢)</text>
+                  <circle cx="205" cy="80" r="5" fill="#60a5fa"/><text x="178" y="68" fill="#60a5fa" font-size="12" font-weight="700">B 反弹高点</text>
+                  <circle cx="288" cy="136" r="6" fill="#10b981"/><text x="300" y="142" fill="#34d399" font-size="12" font-weight="700">C 二测守住 (C≥A)</text>
+                  <circle cx="352" cy="80" r="6" fill="#3b82f6"/><text x="342" y="102" fill="#60a5fa" font-size="12" font-weight="700">破B(强势进)</text>
+                  <circle cx="448" cy="80" r="6" fill="#10b981"/><text x="458" y="96" fill="#34d399" font-size="12" font-weight="700">D 浅回踩(稳健进)</text>
+                </svg>
+              </div>
+              <div class="grid-4 xs">
+                <div class="subcard"><strong style="color:#34d399">🟢 C > A</strong><div class="muted" style="margin-top:4px;">最强抬底 · 优先</div></div>
+                <div class="subcard"><strong style="color:#34d399">🟢 C ≈ A</strong><div class="muted" style="margin-top:4px;">正常二测 · 可做</div></div>
+                <div class="subcard"><strong style="color:#fbbf24">🟠 假跌破收回</strong><div class="muted" style="margin-top:4px;">1-2根5m快收回</div></div>
+                <div class="subcard"><strong style="color:#f87171">🔴 有效跌破 A</strong><div class="muted" style="margin-top:4px;">承接失败 · 取消</div></div>
+              </div>
+            </div>
+
+            <div class="col-5 card stack">
+              <h3>越踩越强 vs 越踩越弱（不是踩越多越稳）</h3>
+              <div class="grid-2 xs">
+                <div class="subcard stack" style="gap:6px;">
+                  <strong style="color:#34d399">✅ 越踩越强（可做）</strong>
+                  <div>• 低点重心抬高</div>
+                  <div>• 一碰支撑快速弹开</div>
+                  <div>• 反弹高点越来越高</div>
+                  <div>• 3–6根5m快离成本区</div>
+                </div>
+                <div class="subcard stack" style="gap:6px;">
+                  <strong style="color:#f87171">❌ 越踩越弱（放弃）</strong>
+                  <div>• 低点不断下移</div>
+                  <div>• 长时间贴支撑横磨</div>
+                  <div>• 反弹高点越来越低</div>
+                  <div>• 反复砸回成本区</div>
+                </div>
+              </div>
+              <h3>入场后 3～6 根 5m 承接强弱判别</h3>
+              <div class="subcard stack xs" style="gap:6px;">
+                <div><strong style="color:#34d399">🟢 强承接：</strong>迅速脱离成本区、破小高点、回踩渐浅 → 坚定执行 T1/T2/T3。</div>
+                <div><strong style="color:#fbbf24">🟠 一般承接：</strong>涨一点又回成本区但 C 守住 → 降低 T2 预期，T1 务必落袋。</div>
+                <div><strong style="color:#f87171">🔴 弱承接：</strong>反复回砸 C 且反弹更低 → 支撑被消耗，绝不盲目格局。</div>
+              </div>
+              <div class="alert-box alert-danger xs">
+                ⚠️ 头号禁区：你复盘库「盘整后突破追高」43 笔 PF 仅 0.25（-11.81U）。绝不追刚出箱体的第一根阳线，只做防守点承接或突破后首次回踩！
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 2: Modes Detail -->
+          <div id="pp-modes" class="grid-3" style="display:none;">
+            <div class="card stack">
+              <div class="row-between"><h2 style="color:#60a5fa">S1 · 大结构收敛再启动</h2><span class="badge b-primary">多头王牌</span></div>
+              <div class="subcard xs stack" style="gap:6px;">
+                <div><strong>核心资格：</strong>开仓前已列核心池（30d 峰值≥1亿U）</div>
+                <div><strong>4H 前提：</strong>大平台末期/首次启动/龙头二波；箱体/三角/略向下倾旗形皆可，关键是抛压衰减、重掌主动</div>
+                <div><strong>15m 确认：</strong>收敛成熟、关键位现承接（二波须在箱体下1/3）</div>
+                <div><strong>5m 触发：</strong>共识防守点 A-B-C / 假跌破收回 / 突破后首次回踩</div>
+                <div><strong>止损：</strong>5m/15m 防守低点下方（禁贴箱顶）</div>
+                <div><strong>三段退出：</strong>+1.5R平50%保本 → +3.5R平30% → <strong>留20% 4H底仓跑12–48h肥尾</strong></div>
+              </div>
+              <div class="alert-box alert-danger xs"><strong>自动取消：</strong>突破深砸回箱体；15m低点下移；空间&lt;2.5R；BTC中性磨盘或急跌。</div>
+            </div>
+
+            <div class="card stack">
+              <div class="row-between"><h2 style="color:#34d399">A1 · 主升小分歧承接</h2><span class="badge b-success">高胜率主业</span></div>
+              <div class="subcard xs stack" style="gap:6px;">
+                <div><strong>4H 前提：</strong>4H 主升初中期已明确确立，仅第 1 或第 2 次独立回调（第 3 次加速放弃）</div>
+                <div><strong>15m 确认：</strong>回踩入支撑区、未破坏主升节奏、<strong>15m 收回确认防守有效</strong></div>
+                <div><strong>5m 触发：</strong>入区后数 A-B-C，企稳拐头（第2次更严禁追）</div>
+                <div><strong>止损：</strong>本次小分歧真实防守低点下方（绝不拉回起涨点、绝不外移扛单）</div>
+                <div><strong>退出：</strong>+1.5R平50%保本 → 剩50%按15m波段低点/EMA20拿 1.5–3h（4H初期极强可留20%）</div>
+              </div>
+              <div class="alert-box alert-danger xs"><strong>自动取消：</strong>15m连续大阴加速；5m承接连续两次失败；迟迟离不开成本区。</div>
+            </div>
+
+            <div class="card stack">
+              <div class="row-between"><h2 style="color:#fbbf24">K1 · 高位五浪末端大分歧空</h2><span class="badge b-warning">副业限1单</span></div>
+              <div class="subcard xs stack" style="gap:6px;">
+                <div><strong>定位铁律：</strong>每日最多 1 单，只做大分歧第一段急跌，绝不作主业</div>
+                <div><strong>4H 前提：</strong>高位 + 疑似五浪末端 + 极端情绪 + <strong>上升结构真实转弱或假突破砸回</strong>（严禁凭浪数/涨太多猜顶）</div>
+                <div><strong>15m 确认：</strong>有效转弱后 <strong>15m 反抽失败</strong>（次高点/承压收阴）</div>
+                <div><strong>5m 触发：</strong>反弹受阻形成压制结构；下方空间≥2.0R；BTC不暴力拉升</div>
+                <div><strong>浪浪式极速止损：</strong>放反抽高点/假突破高点上方，重站回一秒不犹豫立刻砍</div>
+                <div><strong>退出：</strong>+1.5R平60%保本 → 第一强支撑或15m下影止跌全平，<strong>绝不留长尾仓</strong></div>
+              </div>
+              <div class="alert-box alert-danger xs"><strong>自动取消：</strong>反抽强势新高；主升未现转弱；下方支撑密集；因踏空做多而赌气改空。</div>
+            </div>
+          </div>
+
+          <!-- Sub 3: 8 Stages -->
+          <div id="pp-stages" class="grid-4" style="display:none;">
+            <div class="card stack"><span class="xs muted">阶段 1</span><h3>震荡初 / 中期</h3><p class="xs muted">方向模糊、高低点互穿</p><span class="badge b-danger">不做 · 观察等待</span></div>
+            <div class="card stack"><span class="xs muted">阶段 2</span><h3>大整理末期</h3><p class="xs muted">波动收缩、抛压衰减、近方向选择</p><span class="badge b-primary">S1 重点筛选</span></div>
+            <div class="card stack"><span class="xs muted">阶段 3</span><h3>主升启动</h3><p class="xs muted">脱离弱势、买盘重掌主动、空间足</p><span class="badge b-primary">S1 核心主攻</span></div>
+            <div class="card stack"><span class="xs muted">阶段 4</span><h3>主升初 / 中期</h3><p class="xs muted">推进流畅、第 1/2 次健康小分歧</p><span class="badge b-success">A1 核心主攻</span></div>
+            <div class="card stack"><span class="xs muted">阶段 5</span><h3>主升后期 / 高潮</h3><p class="xs muted">连续加速多段、远离防守点</p><span class="badge b-warning">停做 A1 · 降预期</span></div>
+            <div class="card stack"><span class="xs muted">阶段 6</span><h3>高位衰竭转弱</h3><p class="xs muted">五浪末端 + 滞涨/假突破 + 反抽失败</p><span class="badge b-warning">仅评估严格 K1</span></div>
+            <div class="card stack"><span class="xs muted">阶段 7</span><h3>大分歧后修复</h3><p class="xs muted">强势龙头大整理后重新收敛蓄势</p><span class="badge b-primary">S1 龙头二波</span></div>
+            <div class="card stack"><span class="xs muted">阶段 8</span><h3>结构失效 / 退潮</h3><p class="xs muted">大逻辑破坏、核心阴跌负反馈</p><span class="badge b-danger">坚决空仓</span></div>
+          </div>
+
+          <!-- Sub 4: Chaos Red Flag Checker -->
+          <div id="pp-chaos" class="card stack" style="display:none;">
+            <div class="row-between wrap">
+              <div>
+                <h2>🚩 结构混乱红旗自检器（点击勾选盘面现象）</h2>
+                <p class="xs muted">满足任意 3 条，默认“结构混乱”，立刻关图离开该币</p>
+              </div>
+              <div class="row">
+                <span id="chaosBadge" class="badge b-success tabular">已触发 0 / 3 条 · 结构尚清晰</span>
+                <button class="btn btn-sm btn-ghost" onclick="resetChaos()">重置</button>
+              </div>
+            </div>
+            <div id="chaosGrid" class="grid-2"></div>
+          </div>
+
+          <!-- Sub 5: One-Page Mantra -->
+          <div id="pp-mantra" class="card" style="display:none; max-width:860px; margin:0 auto; padding:28px;">
+            <h2 style="font-size:20px; margin-bottom:16px; color:var(--primary);">📜 盘中一页校准词（连亏、焦虑、手痒时大声读）</h2>
+            <div class="stack" style="font-size:16px; line-height:1.9;">
+              <p>今天我不需要抓到所有行情。我的任务只是找出亿级资金关注的核心标的，等它走出属于 S1 / A1 / K1 的阶段。</p>
+              <p><strong>大周期没有逻辑，小周期再漂亮也不做；结构没有成熟，涨起来也不代表我应该抢。</strong></p>
+              <p class="subcard"><strong style="color:#60a5fa;">连损时记住浪浪的数据：</strong>狂赚 553 万 U 的浪浪总胜率也只有 <strong>40.8%</strong>，经历过 <strong>151 次 ≥5 连亏</strong> 和最长 <strong>22 连亏</strong>，他 101% 净利来自拿住大波段的 Top 50 笔。<strong>守死 1R = 0.5U 不扛大亏，连损只是买肥尾大肉的正常门票。</strong></p>
+              <p class="subcard"><strong style="color:#34d399;">手痒时记住我自己的数据：</strong>我合规模式内胜率 <strong>55.6%</strong>、PF <strong>2.82</strong>；而系统外 337 笔亏掉 -117.71U，盘整突破追高 PF 仅 0.25，11–20 单/天狂亏 -126.66U。<strong>忍住这 1 笔模式外，就等于直接替账户把钱赚回来了。</strong></p>
+              <p><strong>S1</strong> 留 20% 4H 底仓搏肥尾，<strong>A1</strong> 守死 1R 拿 15m 波段，<strong>K1</strong> 只吃第一段、错了一秒不犹豫立刻砍。</p>
+              <p style="color:var(--muted);">今天没有机会，我就空仓。市场一直在，我不需要靠这一笔改变命运。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: 30-TRADE LOG ==================== -->
+        <section id="tab-log" class="tab-pane">
+          <div class="grid-12">
+
+            <!-- Left 7: Equity R Curve + Mode Breakdown + History -->
+            <div class="col-7 stack">
+              <div class="card stack">
+                <div class="row-between">
+                  <div>
+                    <h2>30 笔极小实盘净 R 曲线（100% 事前打标验真）</h2>
+                    <p class="xs muted">三关：1–10 守纯度（违规≤1）→ 11–20 拿节奏 → 21–30 净收益&gt;0R 升档 1R</p>
+                  </div>
+                  <div style="text-align:right;">
+                    <div id="logNetR" class="xl bold mono" style="color:var(--success)">+0.0R</div>
+                    <div id="logSummarySub" class="xs muted tabular">0 笔 · 合规 100%</div>
+                  </div>
+                </div>
+                <div class="subcard">
+                  <svg id="rCurveSvg" viewBox="0 0 560 155" style="width:100%; height:150px; display:block;"></svg>
+                </div>
+                <!-- Per-Mode Breakdown Table -->
+                <div style="overflow-x:auto;">
+                  <table>
+                    <thead>
+                      <tr><th>模式</th><th>笔数</th><th>胜率</th><th>合规率</th><th style="text-align:right">累计净 R</th></tr>
+                    </thead>
+                    <tbody id="modeStatsBody" class="tabular"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card stack">
+                <div class="row-between">
+                  <div class="row">
+                    <button id="lt-real" class="btn btn-sm btn-primary" onclick="switchLogView('real')">实盘流水 (<span id="realCnt">0</span>)</button>
+                    <button id="lt-skip" class="btn btn-sm btn-ghost" onclick="switchLogView('skip')">放弃/未成交候选 (<span id="skipCnt">0</span>)</button>
+                  </div>
+                  <span class="xs muted">纳入放弃/失败候选 · 反幸存者偏差</span>
+                </div>
+                <div style="overflow-x:auto; max-height:260px; overflow-y:auto;">
+                  <table>
+                    <thead>
+                      <tr><th>#</th><th>时间 / 币种</th><th>模式</th><th>状态</th><th style="text-align:right">结果 / 操作</th></tr>
+                    </thead>
+                    <tbody id="historyBody" class="tabular"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 5: 1-Minute Dual-Track Logger -->
+            <div class="col-5 card stack">
+              <div class="row-between">
+                <h2>⚡ 1 分钟极简复盘录入</h2>
+                <div class="row">
+                  <button id="recTypeReal" class="btn btn-sm btn-primary" onclick="setRecType('real')">实盘平仓</button>
+                  <button id="recTypeSkip" class="btn btn-sm btn-ghost" onclick="setRecType('skip')">放弃候选</button>
+                </div>
+              </div>
+
+              <div class="stack" style="gap:10px;">
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">币种</div>
+                  <input id="logSym" type="text" placeholder="如 BTWUSDT" style="width:100%; font-weight:700; text-transform:uppercase;" />
+                </div>
+
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">事前模式标签</div>
+                  <div class="grid-4">
+                    <button class="btn btn-sm btn-ghost lm-btn" data-m="S1" onclick="setLogMode('S1')">S1</button>
+                    <button class="btn btn-sm btn-ghost lm-btn" data-m="A1" onclick="setLogMode('A1')">A1</button>
+                    <button class="btn btn-sm btn-ghost lm-btn" data-m="K1" onclick="setLogMode('K1')">K1</button>
+                    <button class="btn btn-sm btn-ghost lm-btn" data-m="系统外" onclick="setLogMode('系统外')">系统外</button>
+                  </div>
+                </div>
+
+                <div id="realOnlyFields" class="stack" style="gap:10px;">
+                  <div>
+                    <div class="xs muted" style="margin-bottom:4px;">是否 100% 遵守安检与退出规则？</div>
+                    <div class="grid-2">
+                      <button id="lc-yes" class="btn btn-sm" onclick="setLogComp(true)">✅ 完全合规</button>
+                      <button id="lc-no"  class="btn btn-sm" onclick="setLogComp(false)">❌ 有违规偏差</button>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="xs muted" style="margin-bottom:4px;">实际净盈亏（单位：R，含手续费）</div>
+                    <div class="grid-5" style="margin-bottom:8px;">
+                      <button class="btn btn-sm btn-danger mono" onclick="setLogR(-1.0)">-1.0</button>
+                      <button class="btn btn-sm btn-ghost mono"  onclick="setLogR(0.0)">0.0</button>
+                      <button class="btn btn-sm btn-ghost mono"  style="color:#34d399" onclick="setLogR(1.5)">+1.5</button>
+                      <button class="btn btn-sm btn-ghost mono"  style="color:#34d399" onclick="setLogR(2.8)">+2.8</button>
+                      <button class="btn btn-sm btn-ghost mono"  style="color:#34d399" onclick="setLogR(5.0)">+5.0</button>
+                    </div>
+                    <input id="logRInput" type="number" step="0.1" value="1.5" style="width:100%; font-weight:700;" class="mono" />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">一句话备注（失误原因 / 放弃理由 / 后续演变）</div>
+                  <input id="logNote" type="text" placeholder="限 20 字：如 15m收回完美 / 忍住未追突破" style="width:100%;" />
+                </div>
+
+                <button class="btn btn-primary btn-full" onclick="saveLogEntry()">💾 保存到 iPad 本地样本库</button>
+              </div>
+
+              <div class="subcard xs muted" style="line-height:1.6;">
+                <strong>自动防呆机制：</strong>录入实盘亏损单（R &lt; 0）后，将自动对该币种施加 <strong>2 小时禁二进锁</strong>，并触发 <strong>30 分钟全屏冷静锁</strong>；单日亏达 -2R 或满单自动触发 24h 锁仓。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: SETTINGS & IPAD GUIDE ==================== -->
+        <section id="tab-settings" class="tab-pane">
+          <div class="grid-12">
+            <div class="col-6 card stack">
+              <h2>⚙️ 系统参数与常亮护眼配置</h2>
+              <div class="grid-2">
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">单笔固定风险 1R（USDT）</div>
+                  <input id="cfgOneR" type="number" step="0.1" min="0.1" style="width:100%;" onchange="saveSettings()" />
+                </div>
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">默认杠杆倍数（建议 4–5x）</div>
+                  <input id="cfgLev" type="number" step="1" min="1" max="10" style="width:100%;" onchange="saveSettings()" />
+                </div>
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">止损后离屏冷静锁（分钟）</div>
+                  <input id="cfgCoolMin" type="number" step="5" min="5" max="120" style="width:100%;" onchange="saveSettings()" />
+                </div>
+                <div>
+                  <div class="xs muted" style="margin-bottom:4px;">闲置自动进防烧屏待机（分钟，0=关闭）</div>
+                  <input id="cfgIdleMin" type="number" step="1" min="0" max="60" style="width:100%;" onchange="saveSettings()" />
+                </div>
+              </div>
+
+              <div class="subcard row-between">
+                <div>
+                  <div class="sm bold">🌑 OLED 纯黑极暗护眼模式</div>
+                  <div class="xs muted">夜间美盘放桌上零眩光、极致防烧屏</div>
+                </div>
+                <button id="btnToggleOled" class="btn btn-sm btn-ghost" onclick="toggleOled()">关闭</button>
+              </div>
+
+              <div class="subcard row-between">
+                <div>
+                  <div class="sm bold">🔓 止损后同币 2h 禁二进锁（前 30 笔强制）</div>
+                  <div class="xs muted">通关 30 笔后可在此解锁“假跌破新结构二次试错”</div>
+                </div>
+                <button id="btnToggleSymLock" class="btn btn-sm btn-ghost" onclick="toggleSymLockRule()">已开启</button>
+              </div>
+
+              <div class="row wrap">
+                <button class="btn btn-ghost" onclick="startNewTradingDay()">🌅 手动开启新交易日（重置今日额度）</button>
+                <button class="btn btn-primary" onclick="exportBackup()">📤 导出 JSON 备份</button>
+                <label class="btn btn-ghost" style="cursor:pointer;">
+                  📥 导入 JSON 恢复
+                  <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+                </label>
+              </div>
+
+              <div style="padding-top:10px; border-top:1px solid var(--border);">
+                <button class="btn btn-danger btn-sm" onclick="resetAllData()">⚠️ 清空全部本地数据（恢复出厂）</button>
+              </div>
+            </div>
+
+            <div class="col-6 card stack">
+              <h2>📱 闲置 iPad 常亮最佳实践配置（一次性 3 分钟）</h2>
+              <div class="subcard stack xs" style="gap:10px; line-height:1.7;">
+                <div><strong>第 1 步 · 安装成全屏无地址栏原生 App：</strong><br/>在 iPad 的 <strong>Safari</strong> 中打开本页面 → 点右上角「分享图标」→ 选择 <strong>「添加到主屏幕」</strong> → 以后直接从桌面图标启动，彻底隐藏浏览器栏，且支持 <strong>100% 断网离线运行</strong>。</div>
+                <div><strong>第 2 步 · 设为桌面永不息屏 + 护电池：</strong><br/>iPad 设置 → 显示与亮度 → 自动锁定改为 <strong>「永不」</strong>；将屏幕亮度调至 25%–35% 并开启夜览；长期插电放支架建议开启 80% 充电上限（如机型支持）。</div>
+                <div><strong>第 3 步 · 开启「引导式访问」变身专用纪律硬件：</strong><br/>iPad 设置 → 辅助功能 → 开启 <strong>「引导式访问」</strong> → 回到本 App 连按 3 次电源键即可物理锁死在此界面，防止盘中忍不住切去刷涨幅榜或推特。</div>
+                <div><strong>第 4 步 · 防烧屏与状态保活：</strong><br/>本程序已内置 Screen Wake Lock 与闲置自动纯黑待机屏（每分钟微妙像素位移），且冷静锁按绝对时间戳存储，<strong>刷新或重开 App 均无法绕过冷静锁</strong>。</div>
+              </div>
+              <div id="pwaStatusBox" class="subcard xs muted">离线缓存引擎检测中...</div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD WATCHLIST COIN ==================== -->
+  <div id="addCoinModal" class="overlay modal-bg">
+    <div class="modal-box stack">
+      <div class="row-between">
+        <h2>添加亿级核心观察币（最多 3 个）</h2>
+        <button class="muted" style="font-size:18px;" onclick="closeAddCoinModal()">✕</button>
+      </div>
+      <div class="stack" style="gap:10px;">
+        <div>
+          <div class="xs muted" style="margin-bottom:4px;">币种代码（自动补 USDT）</div>
+          <input id="newCoinSym" type="text" placeholder="如 BTW / BLESS / EVAA / VVV" style="width:100%; font-weight:700; text-transform:uppercase;" />
+        </div>
+        <div>
+          <div class="xs muted" style="margin-bottom:4px;">浪浪真选币资格确认（30d 峰值成交额）</div>
+          <div class="grid-3">
+            <button class="btn btn-sm btn-ghost nc-vol" data-v="峰值 ≥1亿U" onclick="pickNewVol(this)">峰值 ≥1亿U</button>
+            <button class="btn btn-sm btn-ghost nc-vol" data-v="峰值 ≥3亿U" onclick="pickNewVol(this)">峰值 ≥3亿U</button>
+            <button class="btn btn-sm btn-ghost nc-vol" data-v="峰值 ≥10亿U" onclick="pickNewVol(this)">峰值 ≥10亿U</button>
+          </div>
+        </div>
+        <div>
+          <div class="xs muted" style="margin-bottom:4px;">预判归属模式</div>
+          <div class="grid-3">
+            <button class="btn btn-sm btn-ghost nc-mode" data-m="S1" onclick="pickNewMode(this)">S1 收敛再启动</button>
+            <button class="btn btn-sm btn-ghost nc-mode" data-m="A1" onclick="pickNewMode(this)">A1 小分歧承接</button>
+            <button class="btn btn-sm btn-ghost nc-mode" data-m="K1" onclick="pickNewMode(this)">K1 高位大分歧空</button>
+          </div>
+        </div>
+        <div>
+          <div class="xs muted" style="margin-bottom:4px;">4H / 15m 关键警报位与逻辑备注</div>
+          <input id="newCoinNote" type="text" placeholder="如 4H收敛末端 · 等15m回踩 2.18" style="width:100%;" />
+        </div>
+        <button class="btn btn-primary btn-full" onclick="confirmAddCoin()">✅ 加入核心观察池</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: POST-APPROVE 1-MIN CHECK ==================== -->
+  <div id="postApproveModal" class="overlay modal-bg">
+    <div class="modal-box stack" style="border-color:var(--success);">
+      <h2 style="color:var(--success);">✅ 安检通过 · 成交 1 分钟内必须完成 3 件事</h2>
+      <div id="postApproveMeta" class="subcard sm bold"></div>
+      <div class="stack xs" style="gap:8px; line-height:1.6;">
+        <div class="subcard"><strong>1. 立刻挂硬止损单</strong> — 绝不裸奔，绝不外移止损</div>
+        <div class="subcard"><strong>2. 立刻挂 T1 止盈单</strong> — 到 +1.5R 自动锁利稳心态</div>
+        <div class="subcard" style="border-color:var(--warning);"><strong>3. 立刻切离 5m 图，切回 15m / 1H 视图！</strong><br/><span class="muted">你与浪浪 &lt;15m 持仓均净亏；给趋势 1.5～3 小时跑完波段</span></div>
+      </div>
+      <button class="btn btn-success btn-full" onclick="closePostApproveModal()">我已挂好止损和 T1，并已切回 15m 图</button>
+    </div>
+  </div>
+
+  <!-- ==================== OVERLAY: FULLSCREEN RED COOLDOWN LOCK ==================== -->
+  <div id="cooldownOverlay" class="overlay cooldown-overlay">
+    <div class="cooldown-box stack">
+      <div><span id="coolReasonBadge" class="badge b-danger">🛑 物理冷静锁已激活</span></div>
+      <div id="coolDigits" class="cooldown-digits mono">29:59</div>
+      <div id="coolSymNote" class="sm bold" style="color:#fca5a5;"></div>
+      <div class="subcard stack xs" style="text-align:left; gap:7px; line-height:1.6;">
+        <div><strong>🔒 冷静期铁律（刷新或重开 iPad 无法绕过）：</strong></div>
+        <div class="muted">• 离开交易界面，前 30 笔严禁在 2 小时内对同一币种二次开仓</div>
+        <div class="muted">• <strong style="color:var(--fg)">你的历史铁证：</strong>系统外 337 笔亏 <strong>-117.71U</strong>；11–20 单/天狂亏 <strong>-126.66U</strong></div>
+        <div class="muted">• <strong style="color:var(--fg)">浪浪铁证：</strong>4,808 笔总胜率仅 <strong>40.8%</strong>、经历过 <strong>22 连亏</strong>；守死 1R 止损只是正常经营成本</div>
+      </div>
+      <button id="holdUnlockBtn" class="hold-btn"
+        onmousedown="startHoldUnlock()" onmouseup="cancelHoldUnlock()" onmouseleave="cancelHoldUnlock()"
+        ontouchstart="startHoldUnlock(event)" ontouchend="cancelHoldUnlock()" ontouchcancel="cancelHoldUnlock()">
+        <div id="holdBar" class="hold-bar"></div>
+        <span style="position:relative; z-index:2;">⚠️ 紧急覆盖解锁（须持续按住 3 秒 · 强摩擦防冲动）</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== OVERLAY: AMBIENT ALWAYS-ON CLOCK ==================== -->
+  <div id="ambientOverlay" class="overlay ambient-overlay" onclick="closeAmbient()">
+    <div id="ambientInner" class="ambient-inner stack" style="align-items:center; gap:20px;">
+      <div class="xs muted" style="letter-spacing:0.18em; opacity:0.65;">ALWAYS-ON 常亮待机态 · 防烧屏像素微移运行中</div>
+      <div id="ambientClock" class="ambient-clock mono">--:--</div>
+      <div class="row wrap" style="justify-content:center; gap:12px;">
+        <span id="ambQuota" class="badge b-success" style="font-size:14px; padding:6px 14px;">今日剩余：2 / 2 单</span>
+        <span id="ambRegime" class="badge b-muted" style="font-size:14px; padding:6px 14px;">BTC：🟢 顺风</span>
+        <span id="ambStage" class="badge b-primary" style="font-size:14px; padding:6px 14px;">30笔关：0 / 30</span>
+      </div>
+      <p id="ambQuote" style="font-size:18px; color:var(--muted); max-width:560px; line-height:1.7; padding-top:16px; border-top:1px solid var(--border);"></p>
+      <div class="xs muted" style="opacity:0.45; margin-top:8px;">轻点屏幕任意处立即唤醒驾驶舱</div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STORAGE & DEFAULT STATE ====================
+    const STORAGE_KEY = 'ipad_trading_cockpit_v1';
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    const DEFAULT_DATA = {
+      dayKey: todayKey(),
+      settings: {
+        oneR: 0.5,
+        leverage: 5,
+        cooldownMinutes: 30,
+        idleMinutes: 5,
+        oled: false,
+        enforce2hSymLock: true
+      },
+      btcRegime: 'bull', // bull | indep | chop | crash
+      tradesUsedToday: 0,
+      k1UsedToday: 0,
+      todayR: 0,
+      activePos: null, // { sym, mode, notional, slPct, breakeven, openedAt }
+      watchlist: [
+        { sym: 'BTWUSDT', vol: '峰值 ≥3亿U', mode: 'A1', note: '4H主升 · 等15m独立回踩收回' },
+        { sym: 'BLESSUSDT', vol: '峰值 ≥3亿U', mode: 'S1', note: '龙头二波收敛 · 15m成熟观察' },
+        { sym: 'EVAAUSDT', vol: '峰值 ≥10亿U', mode: 'K1', note: '高位大分歧 · 只盯15m反抽失败' }
+      ],
+      symbolLocks: {}, // { SYM: unlockTimestampMs }
+      cooldown: { unlockAt: 0, reason: '', sym: '' },
+      logs: [], // { id, time, sym, mode, compliant, r, note }
+      skipped: [] // { id, time, sym, mode, note }
+    };
+
+    let data = loadData();
+    let ui = {
+      tab: 'cockpit',
+      playbookTab: 'abcd',
+      logView: 'real',
+      recType: 'real',
+      gateMode: 'S1',
+      gateChecks: [false,false,false,false,false,false],
+      slPct: 2.5,
+      entryPrice: null,
+      stopPrice: null,
+      anchorIdx: 0,
+      chaosSet: new Set(),
+      logMode: 'S1',
+      logComp: true,
+      newCoinVol: '峰值 ≥1亿U',
+      newCoinMode: 'S1',
+      lastActivity: Date.now(),
+      ambientOpen: false,
+      wakeLock: null
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        const parsed = JSON.parse(raw);
+        const merged = Object.assign(JSON.parse(JSON.stringify(DEFAULT_DATA)), parsed);
+        merged.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULT_DATA.settings)), parsed.settings || {});
+        // Auto new-day reset
+        const tk = todayKey();
+        if (merged.dayKey !== tk) {
+          merged.dayKey = tk;
+          merged.tradesUsedToday = 0;
+          merged.k1UsedToday = 0;
+          merged.todayR = 0;
+        }
+        return merged;
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+    }
+
+    function persist() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    // ==================== CONSTANTS ====================
+    const ANCHORS = [
+      { badge: '浪浪 4,808 笔实证', cls: 'b-primary', title: '连损 2–3 笔绝不是你菜', body: '狂赚 553 万 U 的浪浪总胜率只有 40.8%，经历过 151 次 ≥5 连亏、最长 22 连亏；他 101% 净利来自拿住大波段的 Top 50 笔。守死 1R 不扛大亏，你就在正确的赚钱轨迹上。' },
+      { badge: '你 2,027 笔复盘实证', cls: 'b-success', title: '你的模式本来就能赚钱', body: '你复盘库模式内 234 笔胜率 55.6%、盈亏比 2.25、PF 2.82（+121.65U）。吞噬利润的只有系统外 337 笔（-117.71U）和山寨 25.1% 亏超 -3% 的扛单。' },
+      { badge: '头号数据雷区', cls: 'b-danger', title: '绝不追盘整刚破第一根阳线', body: '你复盘库「盘整后突破追高」43 笔胜率仅 34.9%、PF 仅 0.25（-11.81U）；「11–20 单/天」狂亏 -126.66U。今天忍住 1 笔模式外，就等于直接替账户把钱赚回来了。' },
+      { badge: '成交 1 分钟铁律', cls: 'b-warning', title: '成交后立刻切离 5m 图', body: '你 <15m 持仓胜率仅 24%，连浪浪 <15m 持仓 3,104 笔也净亏 -16.3 万 U。你 S1/A1 胜单中位持仓全在 103–165 分钟，切到 15m/1H 给趋势跑出肥尾！' }
+    ];
+
+    const GATE_ITEMS = {
+      S1: [
+        '【核心前置】开仓前已列为核心观察池（30d峰值 ≥1亿U，非盘中刷涨幅榜临时追）',
+        '【4H + 15m】4H 整理末期/龙头二波（抛压衰减）；15m 已收敛成熟并现承接',
+        '【5m 禁区】5m 共识防守点承接或突破后首次回踩（绝非盘整刚破第一根阳线追高！）',
+        '【空间门槛】到上方最近 4H 强压力位空间 ≥ 2.5R',
+        '【大盘额度】今日剩余额度充足；BTC 非急跌逆风、非中性磨盘（或已降额至1单）',
+        '【心态验真】如果今天没亏过、没踏空过，我依然会按下这一单'
+      ],
+      A1: [
+        '【4H 前提】4H 主升初中期已明确确立，仅第 1 或第 2 次独立回踩（第3次放弃）',
+        '【15m 确认】回踩未破坏主升节奏、未演变为大分歧，且 15m 已明确收回防守有效',
+        '【5m 触发】进入 15m 作战区后 5m 走完 A-B-C 承接/假跌破收回拐头（不接下跌飞刀）',
+        '【空间门槛】到上方最近 4H 强压力位空间 ≥ 2.5R',
+        '【止损铁律】承诺死守本次小分歧防守低点 1R 硬止损，绝不外移扛单',
+        '【心态验真】如果今天没亏过、没踏空过，我依然会按下这一单'
+      ],
+      K1: [
+        '【4H 高位衰竭】高位 + 疑似五浪末端 + 极端情绪 + 上升结构真实转弱（禁左侧猜顶）',
+        '【15m 反抽失败】有效转弱或假突破完整砸回，且 15m 反抽站不回关键位',
+        '【5m 触发】5m 反弹受阻且止损位清晰（放真实有效反弹高点或假突破高点上方）',
+        '【空间环境】距下方第一强支撑 ≥ 2.0R；BTC 未处于暴力拉升逆风',
+        '【副业限额】今日 K1 额度未用（0/1），只吃大分歧第一段，错了一秒不犹豫立刻砍',
+        '【心态验真】绝非因为踏空做多或无聊手痒而临时改做空'
+      ]
+    };
+
+    const CHAOS_FLAGS = [
+      '1H / 15m 高低点反复互相穿越',
+      '大阳大阴频繁交替、上下长针扫损极多',
+      '当前价格处于大箱体正中部（上不着顶下不着底）',
+      '合理结构止损幅度超过 5.0%',
+      '5m 看起来漂亮，但 15m 仍在明显反方向发力',
+      '无法一句话说清“跌破哪里我一定承认错了”',
+      '需要找 3 个以上理由才能勉强证明它符合模式'
+    ];
+
+    const AMBIENT_QUOTES = [
+      '“大周期没有逻辑，小周期再漂亮也不做；今天没有机会，我就空仓。”',
+      '“狂赚 553 万 U 的浪浪胜率仅 40.8%，守死 1R 不扛大亏就是买肥尾大肉的门票。”',
+      '“忍住 1 笔模式外交易，就等于直接替账户把钱赚回来了。”',
+      '“等了三天，不会让 60 分的结构变成 90 分。踏空 = 0，乱追被损才是真亏。”'
+    ];
+
+    // ==================== WAKE LOCK & SERVICE WORKER ====================
+    async function requestWakeLock() {
+      const el = document.getElementById('wakeStatus');
+      if (!('wakeLock' in navigator)) {
+        el.textContent = '● 请在iPad设永不锁屏';
+        el.style.color = 'var(--warning)';
+        return;
+      }
+      try {
+        ui.wakeLock = await navigator.wakeLock.request('screen');
+        el.textContent = '● 常亮已激活';
+        el.style.color = 'var(--success)';
+        ui.wakeLock.addEventListener('release', () => {
+          el.textContent = '● 待重连';
+          el.style.color = 'var(--warning)';
+        });
+      } catch (e) {
+        el.textContent = '● 轻点激活';
+        el.style.color = 'var(--warning)';
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    document.getElementById('wakePill').addEventListener('click', requestWakeLock);
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+        const isHttps = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        document.getElementById('pwaStatusBox').innerHTML = isHttps
+          ? '✅ <strong style="color:#34d399;">永久离线引擎 (Service Worker) 已激活！</strong>添加到 iPad 主屏幕后，彻底关电脑、开飞行模式断网也能 100% 秒开运行。'
+          : '⚠️ 当前为局域网 HTTP 模式，刷新仍需主机在线；部署到 HTTPS (GitHub Pages) 后即可激活永久断网离线缓存。';
+      }).catch(() => {
+        document.getElementById('pwaStatusBox').textContent = 'ℹ️ 当前未激活离线缓存，请通过 HTTPS (GitHub Pages) 打开并添加到主屏幕。';
+      });
+    } else {
+      document.getElementById('pwaStatusBox').textContent = 'ℹ️ 请通过 HTTPS (GitHub Pages) 在 iPad Safari 打开并“添加到主屏幕”，即可激活 100% 断网永久离线。';
+    }
+
+    // ==================== CLOCK, IDLE AMBIENT & TIMERS ====================
+    function touchActivity() { ui.lastActivity = Date.now(); }
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, touchActivity, { passive: true }));
+
+    let driftTick = 0;
+    function tickEverySecond() {
+      const now = new Date();
+      // Check midnight crossover
+      const tk = todayKey();
+      if (data.dayKey !== tk) {
+        data.dayKey = tk;
+        data.tradesUsedToday = 0;
+        data.k1UsedToday = 0;
+        data.todayR = 0;
+        persist();
+        renderAll();
+      }
+
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClock').textContent = `${hh}:${mm}`;
+      document.getElementById('ambientClock').textContent = `${hh}:${mm}`;
+      const h = now.getHours();
+      let sess = '亚洲常规时段';
+      if (h >= 21 || h < 2) sess = '美盘活跃时段';
+      else if (h >= 15 && h < 21) sess = '欧盘/美盘前';
+      else if (h >= 2 && h < 6) sess = '美盘尾盘·防熬夜';
+      document.getElementById('sessionSub').textContent = `${sess} · 1R=${data.settings.oneR}U · ${data.settings.leverage}x`;
+
+      // Cooldown check
+      const coolRem = Math.ceil((data.cooldown.unlockAt - Date.now()) / 1000);
+      const ov = document.getElementById('cooldownOverlay');
+      if (coolRem > 0) {
+        ov.classList.add('show');
+        document.getElementById('coolReasonBadge').textContent = '🛑 ' + (data.cooldown.reason || '物理冷静锁已激活');
+        document.getElementById('coolSymNote').textContent = data.cooldown.sym ? `🚫 ${data.cooldown.sym} 同步进入 2 小时禁二进保护` : '';
+        const ch = Math.floor(coolRem / 3600);
+        const cm = Math.floor((coolRem % 3600) / 60);
+        const cs = coolRem % 60;
+        document.getElementById('coolDigits').textContent = ch > 0
+          ? `${String(ch).padStart(2,'0')}:${String(cm).padStart(2,'0')}:${String(cs).padStart(2,'0')}`
+          : `${String(cm).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
+      } else if (ov.classList.contains('show')) {
+        ov.classList.remove('show');
+        data.cooldown.unlockAt = 0;
+        persist();
+      }
+
+      // Clean expired symbol locks & refresh countdown badges every 10s
+      if (Number(ss) % 10 === 0) {
+        let changed = false;
+        const nowMs = Date.now();
+        Object.keys(data.symbolLocks).forEach(k => {
+          if (data.symbolLocks[k] <= nowMs) { delete data.symbolLocks[k]; changed = true; }
+        });
+        if (changed) persist();
+        if (ui.tab === 'cockpit') renderWatchlist();
+        if (ui.tab === 'gate') evaluateGate();
+      }
+
+      // Auto-enter ambient burn-in safe mode after idleMinutes
+      const idleMin = Number(data.settings.idleMinutes || 0);
+      if (idleMin > 0 && !ui.ambientOpen && coolRem <= 0) {
+        if (Date.now() - ui.lastActivity >= idleMin * 60000) {
+          openAmbient();
+        }
+      }
+
+      // Ambient pixel drift every 45s to prevent burn-in
+      if (ui.ambientOpen) {
+        driftTick++;
+        if (driftTick % 45 === 0) {
+          const dx = Math.round((Math.random() - 0.5) * 18);
+          const dy = Math.round((Math.random() - 0.5) * 14);
+          document.getElementById('ambientInner').style.transform = `translate(${dx}px, ${dy}px)`;
+          document.getElementById('ambQuote').textContent = AMBIENT_QUOTES[(driftTick / 45) % AMBIENT_QUOTES.length | 0];
+        }
+      }
+    }
+    setInterval(tickEverySecond, 1000);
+
+    // ==================== REGIME & QUOTA ====================
+    function maxQuota() {
+      if (data.btcRegime === 'chop' || data.btcRegime === 'crash') return 1;
+      return 2;
+    }
+
+    function setRegime(r) {
+      data.btcRegime = r;
+      persist();
+      renderTopBar();
+      if (r === 'crash' && ui.gateMode !== 'K1') selectGateMode('K1');
+      renderGateModes();
+      evaluateGate();
+    }
+
+    function renderTopBar() {
+      const r = data.btcRegime;
+      const shell = document.getElementById('appShell');
+      shell.classList.remove('glow-normal', 'glow-warn', 'glow-danger');
+      shell.classList.add(r === 'chop' ? 'glow-warn' : r === 'crash' ? 'glow-danger' : 'glow-normal');
+
+      ['bull', 'indep', 'chop', 'crash'].forEach(k => {
+        const el = document.getElementById('rb-' + k);
+        el.className = 'regime-btn' + (k === r ? ' active-' + k : '');
+      });
+
+      const banner = document.getElementById('regimeBanner');
+      if (r === 'chop') {
+        banner.className = 'regime-banner show warn';
+        banner.innerHTML = '<span>⚠️ BTC 处于【中性无方向磨盘震荡】（你历史 WR 仅 27.1%、PF 0.38）— 今日额度自动降为 1 单，只打最清晰 S1 或直接空仓！</span>';
+      } else if (r === 'crash') {
+        banner.className = 'regime-banner show danger';
+        banner.innerHTML = '<span>🔴 BTC 放量急跌逆风 — S1 / A1 做多通道已物理锁死，仅可评估严格 K1（限 1 单）或空仓保护账户！</span>';
+      } else {
+        banner.className = 'regime-banner';
+      }
+
+      const mq = maxQuota();
+      const rem = Math.max(0, mq - data.tradesUsedToday);
+      const qEl = document.getElementById('quotaVal');
+      qEl.textContent = `${rem} / ${mq} 单`;
+      qEl.style.color = rem === 0 ? 'var(--danger)' : mq === 1 ? 'var(--warning)' : 'var(--success)';
+
+      document.getElementById('k1Val').textContent = `${data.k1UsedToday} / 1`;
+      const trEl = document.getElementById('todayRVal');
+      trEl.textContent = `${data.todayR >= 0 ? '+' : ''}${data.todayR.toFixed(1)}R`;
+      trEl.style.color = data.todayR > 0 ? 'var(--success)' : data.todayR < 0 ? 'var(--danger)' : 'var(--fg)';
+
+      const rLabels = { bull: 'BTC：🟢 顺风', indep: 'BTC：🔵 弱市独立', chop: 'BTC：🟡 中性绞肉', crash: 'BTC：🔴 急跌禁多' };
+      document.getElementById('ambQuota').textContent = `今日剩余：${rem} / ${mq} 单`;
+      document.getElementById('ambRegime').textContent = rLabels[r];
+      document.getElementById('ambStage').textContent = `30笔关：${data.logs.length} / 30`;
+
+      renderActivePosBar();
+    }
+
+    function renderActivePosBar() {
+      const bar = document.getElementById('activePosBar');
+      if (!data.activePos) {
+        bar.classList.remove('show', 'breakeven');
+        return;
+      }
+      const p = data.activePos;
+      bar.classList.add('show');
+      bar.classList.toggle('breakeven', !!p.breakeven);
+      document.getElementById('posBadge').textContent = p.breakeven ? '🛡️ 零风险持仓' : '🔥 持仓管理中';
+      document.getElementById('posBadge').className = 'badge ' + (p.breakeven ? 'b-success' : 'b-primary');
+      document.getElementById('posSummary').textContent = `${p.sym} · ${p.mode} · 名义 ${p.notional}U (止损 ${p.slPct}%)`;
+      document.getElementById('posRiskNote').textContent = p.breakeven
+        ? '✅ 已推保本！允许在额度内评估第 2 单，剩仓按 15m/4H 跟踪'
+        : '⚠️ 海龟防相关性暴毙提示：未推保本前建议勿同时开同向相关山寨第 2 单 · 请切回 15m/1H 看盘';
+      const beBtn = document.getElementById('btnMarkBE');
+      beBtn.style.display = p.breakeven ? 'none' : 'inline-flex';
+    }
+
+    function markBreakeven() {
+      if (!data.activePos) return;
+      data.activePos.breakeven = true;
+      persist();
+      renderActivePosBar();
+    }
+
+    function closeActivePosToLog() {
+      if (!data.activePos) return;
+      const p = data.activePos;
+      document.getElementById('logSym').value = p.sym;
+      setRecType('real');
+      setLogMode(p.mode);
+      data.activePos = null;
+      persist();
+      renderActivePosBar();
+      switchTab('log');
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(t) {
+      ui.tab = t;
+      ['cockpit', 'gate', 'playbook', 'log', 'settings'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('active', k === t);
+        document.getElementById('nav-' + k).classList.toggle('active', k === t);
+      });
+      document.getElementById('mainArea').scrollTop = 0;
+      if (t === 'gate') { renderGateModes(); renderGateChecks(); updateCalc(); }
+      if (t === 'log') renderLogSection();
+      if (t === 'settings') renderSettings();
+    }
+
+    // ==================== WATCHLIST (MAX 3) ====================
+    function symLockRemaining(sym) {
+      if (!data.settings.enforce2hSymLock) return 0;
+      const key = (sym || '').toUpperCase().trim();
+      const until = data.symbolLocks[key] || 0;
+      return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    }
+
+    function fmtDur(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return h > 0 ? `${h}h${String(m).padStart(2,'0')}m` : `${m}m`;
+    }
+
+    function renderWatchlist() {
+      document.getElementById('poolBadge').textContent = `${data.watchlist.length} / 3`;
+      const addBtn = document.getElementById('btnOpenAddCoin');
+      if (data.watchlist.length >= 3) {
+        addBtn.disabled = true;
+        addBtn.textContent = '🔒 观察池已满 3 币（先移除 1 个再加）';
+      } else {
+        addBtn.disabled = false;
+        addBtn.textContent = `+ 添加亿级核心币（剩余 ${3 - data.watchlist.length} 格）`;
+      }
+
+      const box = document.getElementById('watchlistBox');
+      if (data.watchlist.length === 0) {
+        box.innerHTML = `<div class="subcard xs muted" style="text-align:center; padding:24px;">当前观察池为空 · 没亿级核心结构就安心空仓</div>`;
+        return;
+      }
+
+      box.innerHTML = data.watchlist.map((c, idx) => {
+        const cls = c.mode === 'S1' ? 'b-primary' : c.mode === 'A1' ? 'b-success' : 'b-warning';
+        const lockSec = symLockRemaining(c.sym);
+        return `
+          <div class="subcard stack" style="gap:8px; ${lockSec > 0 ? 'border-color:rgba(239,68,68,0.5);' : ''}">
+            <div class="row-between">
+              <div class="row">
+                <strong style="font-size:15px;">${c.sym}</strong>
+                <span class="badge ${cls}">${c.mode}</span>
+                <span class="badge b-muted">${c.vol}</span>
+              </div>
+              <button class="xs muted" style="padding:4px 8px;" onclick="removeWatchCoin(${idx})">✕</button>
+            </div>
+            <div class="xs muted">${c.note || '等待 4H/15m 关键位警报'}</div>
+            ${lockSec > 0
+              ? `<div class="badge b-danger" style="justify-content:center; padding:6px;">⏳ 刚止损 · 2h 禁二进剩余 ${fmtDur(lockSec)}</div>`
+              : `<button class="btn btn-sm btn-ghost btn-full" onclick="openGate('${c.sym}', '${c.mode}')">警报响了 → 进入 60s 安检门</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeWatchCoin(idx) {
+      data.watchlist.splice(idx, 1);
+      persist();
+      renderWatchlist();
+    }
+
+    function openAddCoinModal() {
+      if (data.watchlist.length >= 3) return;
+      document.getElementById('newCoinSym').value = '';
+      document.getElementById('newCoinNote').value = '';
+      ui.newCoinVol = '峰值 ≥1亿U';
+      ui.newCoinMode = 'S1';
+      syncNewCoinBtns();
+      document.getElementById('addCoinModal').classList.add('show');
+    }
+    function closeAddCoinModal() { document.getElementById('addCoinModal').classList.remove('show'); }
+    function pickNewVol(btn) { ui.newCoinVol = btn.dataset.v; syncNewCoinBtns(); }
+    function pickNewMode(btn) { ui.newCoinMode = btn.dataset.m; syncNewCoinBtns(); }
+    function syncNewCoinBtns() {
+      document.querySelectorAll('.nc-vol').forEach(b => {
+        b.className = 'btn btn-sm nc-vol ' + (b.dataset.v === ui.newCoinVol ? 'btn-primary' : 'btn-ghost');
+      });
+      document.querySelectorAll('.nc-mode').forEach(b => {
+        b.className = 'btn btn-sm nc-mode ' + (b.dataset.m === ui.newCoinMode ? 'btn-primary' : 'btn-ghost');
+      });
+    }
+    function confirmAddCoin() {
+      let s = (document.getElementById('newCoinSym').value || '').toUpperCase().trim().replace(/[^A-Z0-9]/g, '');
+      if (!s) return;
+      if (!s.endsWith('USDT')) s += 'USDT';
+      const note = (document.getElementById('newCoinNote').value || '').trim() || '4H/15m 关键位警报等待';
+      data.watchlist.push({ sym: s, vol: ui.newCoinVol, mode: ui.newCoinMode, note });
+      persist();
+      closeAddCoinModal();
+      renderWatchlist();
+    }
+
+    // ==================== CONFIDENCE ANCHOR ====================
+    function renderAnchor() {
+      const a = ANCHORS[ui.anchorIdx];
+      const b = document.getElementById('ancBadge');
+      b.textContent = a.badge;
+      b.className = 'badge ' + a.cls;
+      document.getElementById('ancTitle').textContent = a.title;
+      document.getElementById('ancBody').textContent = a.body;
+      document.getElementById('ancDots').innerHTML = ANCHORS.map((_, i) =>
+        `<span onclick="ui.anchorIdx=${i};renderAnchor()" style="height:6px; border-radius:99px; cursor:pointer; transition:all .2s; width:${i===ui.anchorIdx?26:8}px; background:${i===ui.anchorIdx?'var(--primary)':'var(--border-strong)'};"></span>`
+      ).join('');
+    }
+    function nextAnchor() { ui.anchorIdx = (ui.anchorIdx + 1) % ANCHORS.length; renderAnchor(); }
+
+    // ==================== 60s GATE + CALCULATOR ====================
+    function openGate(sym, mode) {
+      if (sym) document.getElementById('gateSym').value = sym;
+      if (data.btcRegime === 'crash' && mode !== 'K1') mode = 'K1';
+      selectGateMode(mode || 'S1');
+      switchTab('gate');
+    }
+
+    function renderGateModes() {
+      ['S1', 'A1', 'K1'].forEach(m => {
+        const el = document.getElementById('gm-' + m);
+        const dis = (data.btcRegime === 'crash' && m !== 'K1') || (m === 'K1' && data.k1UsedToday >= 1);
+        el.disabled = dis;
+        el.className = 'mode-card' + (!dis && ui.gateMode === m ? ' sel-' + m : '');
+        el.style.opacity = dis ? '0.35' : '1';
+      });
+    }
+
+    function selectGateMode(m) {
+      if (data.btcRegime === 'crash' && m !== 'K1') return;
+      if (m === 'K1' && data.k1UsedToday >= 1) return;
+      ui.gateMode = m;
+      ui.gateChecks = [false,false,false,false,false,false];
+      document.getElementById('gateResultToast').style.display = 'none';
+      renderGateModes();
+      renderGateChecks();
+      updateCalc();
+    }
+
+    function renderGateChecks() {
+      const list = GATE_ITEMS[ui.gateMode];
+      document.getElementById('gateCheckBox').innerHTML = list.map((t, i) => `
+        <button class="check-row ${ui.gateChecks[i] ? 'checked' : ''}" onclick="toggleGate(${i})">
+          <span style="font-size:16px; line-height:1.1;">${ui.gateChecks[i] ? '☑️' : '⬜'}</span>
+          <span>${t}</span>
+        </button>
+      `).join('');
+      document.getElementById('gateCountText').textContent = `已通过 ${ui.gateChecks.filter(Boolean).length} / 6 项`;
+      evaluateGate();
+    }
+
+    function toggleGate(i) { ui.gateChecks[i] = !ui.gateChecks[i]; renderGateChecks(); }
+    function resetGate() { ui.gateChecks = [false,false,false,false,false,false]; renderGateChecks(); }
+
+    function clearPriceInputs() {
+      document.getElementById('inEntryPrice').value = '';
+      document.getElementById('inStopPrice').value = '';
+      ui.entryPrice = null; ui.stopPrice = null;
+      updateCalc();
+    }
+
+    function calcFromPrices() {
+      const ep = parseFloat(document.getElementById('inEntryPrice').value);
+      const sp = parseFloat(document.getElementById('inStopPrice').value);
+      if (ep > 0 && sp > 0 && ep !== sp) {
+        ui.entryPrice = ep; ui.stopPrice = sp;
+        const pct = Math.abs(ep - sp) / ep * 100;
+        ui.slPct = Math.round(pct * 100) / 100;
+        document.getElementById('slRange').value = Math.max(0.5, Math.min(6.0, ui.slPct));
+        updateCalc();
+      } else {
+        ui.entryPrice = null; ui.stopPrice = null;
+        updateCalc();
+      }
+    }
+
+    function onSliderChange() {
+      ui.entryPrice = null; ui.stopPrice = null;
+      document.getElementById('inEntryPrice').value = '';
+      document.getElementById('inStopPrice').value = '';
+      ui.slPct = parseFloat(document.getElementById('slRange').value);
+      updateCalc();
+    }
+
+    function setSlQuick(v) {
+      document.getElementById('slRange').value = v;
+      onSliderChange();
+    }
+
+    function fmtPrice(p) {
+      if (!p) return '';
+      if (p >= 1000) return p.toFixed(1);
+      if (p >= 10) return p.toFixed(3);
+      if (p >= 0.1) return p.toFixed(4);
+      return p.toFixed(6);
+    }
+
+    function updateCalc() {
+      const oneR = Number(data.settings.oneR) || 0.5;
+      const lev = Number(data.settings.leverage) || 5;
+      const sl = ui.slPct;
+      document.getElementById('calcCfgBadge').textContent = `1R=${oneR}U · ${lev}x`;
+      document.getElementById('outLevLbl').textContent = `${lev}x`;
+      document.getElementById('slValText').textContent = sl.toFixed(2).replace(/0$/, '') + '%';
+
+      const w = document.getElementById('slWarn');
+      if (sl < 1.0) {
+        w.className = 'alert-box alert-danger';
+        w.textContent = '🚫 禁止下单：止损幅度 < 1.0% 会导致仓位过大，双边手续费+滑点直接吃掉 0.2R！';
+        w.style.display = 'block';
+      } else if (sl > 5.0) {
+        w.className = 'alert-box alert-danger';
+        w.textContent = '🚫 禁止下单：止损幅度 > 5.0% 过宽，直接放弃或等待更佳小结构！';
+        w.style.display = 'block';
+      } else if (sl > 4.0) {
+        w.className = 'alert-box alert-warn';
+        w.textContent = '⚠️ 止损偏宽 (4%–5%)，请确认空间足够，绝不强行缩止损。';
+        w.style.display = 'block';
+      } else {
+        w.style.display = 'none';
+      }
+
+      const notional = oneR / (sl / 100);
+      const margin = notional / lev;
+      document.getElementById('outNotional').textContent = `${notional.toFixed(1)} U`;
+      document.getElementById('outMargin').textContent = `${margin.toFixed(2)} U`;
+      document.getElementById('outMaxLoss').textContent = `最大亏 -${oneR.toFixed(2)} U (-1R)`;
+      document.getElementById('outQty').textContent = ui.entryPrice
+        ? `精确开仓数量 ≈ ${(notional / ui.entryPrice).toFixed(2)} 枚`
+        : '填入场价可自动算精确币数与目标价';
+
+      const isShort = ui.gateMode === 'K1';
+      const sign = isShort ? -1 : 1;
+      const minR = isShort ? 2.0 : 2.5;
+      const minMove = (sl * minR).toFixed(2);
+      const minTargetPrice = ui.entryPrice ? ` (${fmtPrice(ui.entryPrice * (1 + sign * sl * minR / 100))})` : '';
+      document.getElementById('outSpaceReq').textContent = `空间 ≥ ${minR}R (${isShort?'-':'+'}${minMove}%)${minTargetPrice}`;
+
+      const p1 = ui.entryPrice ? ` @ ${fmtPrice(ui.entryPrice * (1 + sign * sl * 1.5 / 100))}` : '';
+      const p2m = isShort ? 2.5 : 3.5;
+      const p2 = ui.entryPrice ? ` @ ${fmtPrice(ui.entryPrice * (1 + sign * sl * p2m / 100))}` : '';
+
+      const outBox = document.getElementById('outExitRows');
+      if (ui.gateMode === 'S1') {
+        outBox.innerHTML = `
+          <div class="row-between"><span>• <strong>T1 (+1.5R / +${(sl*1.5).toFixed(2)}%${p1})</strong></span><span style="color:#34d399">平 50% + 推保本</span></div>
+          <div class="row-between"><span>• <strong>T2 (+3.5R / +${(sl*3.5).toFixed(2)}%${p2} 或15m破)</strong></span><span style="color:#60a5fa">再平 30%</span></div>
+          <div class="row-between"><span>• <strong>T3 浪浪肥尾底仓 (20%)</strong></span><span style="color:#fbbf24">切 4H EMA20 跑12–48h</span></div>
+        `;
+      } else if (ui.gateMode === 'A1') {
+        outBox.innerHTML = `
+          <div class="row-between"><span>• <strong>T1 (+1.5R / +${(sl*1.5).toFixed(2)}%${p1})</strong></span><span style="color:#34d399">平 50% + 推保本</span></div>
+          <div class="row-between"><span>• <strong>T2 (15m结构破 / +${(sl*3.5).toFixed(2)}%${p2})</strong></span><span style="color:#60a5fa">剩 50% 吃波段</span></div>
+          <div class="row-between"><span>• <strong>强主升可选</strong></span><span class="muted">4H初期极强可留20%</span></div>
+        `;
+      } else {
+        outBox.innerHTML = `
+          <div class="row-between"><span>• <strong>极速止损红线</strong></span><span style="color:#f87171">重站15m反抽高点立刻砍</span></div>
+          <div class="row-between"><span>• <strong>T1 (+1.5R / -${(sl*1.5).toFixed(2)}%${p1})</strong></span><span style="color:#34d399">平 60% + 推保本</span></div>
+          <div class="row-between"><span>• <strong>T2 (-${(sl*2.5).toFixed(2)}%${p2} 或15m下影)</strong></span><span style="color:#fbbf24">全平 · 绝不留尾仓</span></div>
+        `;
+      }
+      evaluateGate();
+    }
+
+    function evaluateGate() {
+      const sym = (document.getElementById('gateSym').value || '').toUpperCase().trim();
+      const lockSec = symLockRemaining(sym);
+      const warn = document.getElementById('symLockWarn');
+      if (lockSec > 0) {
+        warn.textContent = `🛑 ${sym} 正处于止损后 2 小时禁二进锁定期（剩余 ${fmtDur(lockSec)}），禁止重复开仓！`;
+        warn.style.display = 'block';
+      } else {
+        warn.style.display = 'none';
+      }
+
+      const btn = document.getElementById('btnApprove');
+      const hasQuota = data.tradesUsedToday < maxQuota();
+      const k1Ok = !(ui.gateMode === 'K1' && data.k1UsedToday >= 1);
+      const crashOk = !(data.btcRegime === 'crash' && ui.gateMode !== 'K1');
+      const slOk = ui.slPct >= 1.0 && ui.slPct <= 5.0;
+      const allDone = ui.gateChecks.every(Boolean);
+
+      if (lockSec > 0) {
+        btn.disabled = true; btn.className = 'btn btn-danger btn-full';
+        btn.textContent = `🚫 ${sym} 处于 2 小时禁二进锁定期`;
+      } else if (!hasQuota) {
+        btn.disabled = true; btn.className = 'btn btn-danger btn-full';
+        btn.textContent = '🛑 今日开单额度已用尽 · 严禁超单';
+      } else if (!crashOk || !k1Ok) {
+        btn.disabled = true; btn.className = 'btn btn-danger btn-full';
+        btn.textContent = '🚫 当前大盘或 K1 限额已锁定该模式';
+      } else if (!slOk) {
+        btn.disabled = true; btn.className = 'btn btn-danger btn-full';
+        btn.textContent = '🚫 止损幅度触犯 1.0%–5.0% 红线';
+      } else if (allDone) {
+        btn.disabled = false; btn.className = 'btn btn-success btn-full';
+        btn.textContent = `✅ 安检全过！批准开仓（记为今日第 ${data.tradesUsedToday + 1} / ${maxQuota()} 单）`;
+      } else {
+        btn.disabled = true; btn.className = 'btn btn-ghost btn-full';
+        btn.textContent = `🔒 还有 ${6 - ui.gateChecks.filter(Boolean).length} 项安检未勾选`;
+      }
+    }
+
+    function approveTrade() {
+      let sym = (document.getElementById('gateSym').value || 'UNKNOWN').toUpperCase().trim();
+      if (!sym.endsWith('USDT')) sym += 'USDT';
+      const notional = (Number(data.settings.oneR) / (ui.slPct / 100)).toFixed(1);
+      data.tradesUsedToday++;
+      if (ui.gateMode === 'K1') data.k1UsedToday++;
+      data.activePos = {
+        sym,
+        mode: ui.gateMode,
+        notional,
+        slPct: ui.slPct.toFixed(1),
+        breakeven: false,
+        openedAt: Date.now()
+      };
+      persist();
+      renderTopBar();
+      renderGateModes();
+      ui.gateChecks = [false,false,false,false,false,false];
+      renderGateChecks();
+
+      document.getElementById('postApproveMeta').textContent =
+        `${sym} · ${ui.gateMode} · 名义仓位 ${notional}U · 止损 ${ui.slPct.toFixed(1)}% · 最大亏 -${data.settings.oneR}U`;
+      document.getElementById('postApproveModal').classList.add('show');
+    }
+    function closePostApproveModal() {
+      document.getElementById('postApproveModal').classList.remove('show');
+      switchTab('cockpit');
+    }
+
+    // ==================== PLAYBOOK ====================
+    function setPlaybookTab(k) {
+      ui.playbookTab = k;
+      ['abcd', 'modes', 'stages', 'chaos', 'mantra'].forEach(x => {
+        document.getElementById('pt-' + x).classList.toggle('active', x === k);
+        document.getElementById('pp-' + x).style.display = x === k ? '' : 'none';
+      });
+    }
+
+    function renderChaos() {
+      document.getElementById('chaosGrid').innerHTML = CHAOS_FLAGS.map((t, i) => {
+        const on = ui.chaosSet.has(i);
+        return `<button class="check-row ${on ? 'flagged' : ''}" onclick="toggleChaos(${i})"><span>${on ? '🚩' : '⬜'}</span><span>${t}</span></button>`;
+      }).join('');
+      const n = ui.chaosSet.size;
+      const b = document.getElementById('chaosBadge');
+      if (n >= 3) {
+        b.className = 'badge b-danger tabular';
+        b.textContent = `🛑 已触发 ${n} 条！结构混乱，立刻关图不做！`;
+      } else {
+        b.className = 'badge b-success tabular';
+        b.textContent = `已触发 ${n} / 3 条 · 结构尚清晰`;
+      }
+    }
+    function toggleChaos(i) { ui.chaosSet.has(i) ? ui.chaosSet.delete(i) : ui.chaosSet.add(i); renderChaos(); }
+    function resetChaos() { ui.chaosSet.clear(); renderChaos(); }
+
+    // ==================== LOGS & 30-TRADE STAGE ====================
+    function setRecType(t) {
+      ui.recType = t;
+      document.getElementById('recTypeReal').className = 'btn btn-sm ' + (t === 'real' ? 'btn-primary' : 'btn-ghost');
+      document.getElementById('recTypeSkip').className = 'btn btn-sm ' + (t === 'skip' ? 'btn-primary' : 'btn-ghost');
+      document.getElementById('realOnlyFields').style.display = t === 'real' ? 'flex' : 'none';
+    }
+    function setLogMode(m) {
+      ui.logMode = m;
+      document.querySelectorAll('.lm-btn').forEach(b => {
+        const on = b.dataset.m === m;
+        b.className = 'btn btn-sm lm-btn ' + (on ? (m === '系统外' ? 'btn-danger' : 'btn-primary') : 'btn-ghost');
+      });
+    }
+    function setLogComp(v) {
+      ui.logComp = v;
+      document.getElementById('lc-yes').className = 'btn btn-sm ' + (v ? 'btn-success' : 'btn-ghost');
+      document.getElementById('lc-no').className  = 'btn btn-sm ' + (!v ? 'btn-danger' : 'btn-ghost');
+    }
+    function setLogR(v) { document.getElementById('logRInput').value = v; }
+    function switchLogView(v) {
+      ui.logView = v;
+      document.getElementById('lt-real').className = 'btn btn-sm ' + (v === 'real' ? 'btn-primary' : 'btn-ghost');
+      document.getElementById('lt-skip').className = 'btn btn-sm ' + (v === 'skip' ? 'btn-primary' : 'btn-ghost');
+      renderHistoryTable();
+    }
+
+    function saveLogEntry() {
+      let sym = (document.getElementById('logSym').value || '').toUpperCase().trim().replace(/[^A-Z0-9]/g, '');
+      if (!sym) { alert('请先输入币种代码'); return; }
+      if (!sym.endsWith('USDT')) sym += 'USDT';
+      const now = new Date();
+      const tStr = `${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      const note = (document.getElementById('logNote').value || '').trim();
+
+      if (ui.recType === 'skip') {
+        data.skipped.push({ id: Date.now(), time: tStr, sym, mode: ui.logMode, note: note || '按纪律放弃/错过' });
+        persist();
+        document.getElementById('logNote').value = '';
+        switchLogView('skip');
+        renderLogSection();
+        return;
+      }
+
+      const r = parseFloat(document.getElementById('logRInput').value);
+      if (isNaN(r)) { alert('请输入有效 R 值'); return; }
+      const comp = ui.logMode === '系统外' ? false : ui.logComp;
+      data.logs.push({ id: Date.now(), time: tStr, sym, mode: ui.logMode, compliant: comp, r, note });
+      data.todayR = Math.round((data.todayR + r) * 100) / 100;
+      if (data.activePos && data.activePos.sym === sym) data.activePos = null;
+
+      // Auto locks on loss / -2R / out-of-model
+      if (r < 0) {
+        if (data.settings.enforce2hSymLock) {
+          data.symbolLocks[sym] = Date.now() + 2 * 3600 * 1000;
+        }
+      }
+      persist();
+      document.getElementById('logNote').value = '';
+      renderAll();
+
+      if (data.todayR <= -2.0 || data.tradesUsedToday >= maxQuota()) {
+        triggerCooldown(1440, `触及单日熔断 (${data.todayR}R / 满额) · 强制锁盘 24h`, sym);
+      } else if (!comp || ui.logMode === '系统外') {
+        triggerCooldown(1440, `出现模式外违规 (${sym}) · 当日停盘 24h`, sym);
+      } else if (r < 0) {
+        triggerCooldown(Number(data.settings.cooldownMinutes) || 30, `${sym} 止损 (${r}R) · 强制离屏冷却`, sym);
+      }
+    }
+
+    function deleteRecord(kind, id) {
+      if (!confirm('确认删除这条记录吗？')) return;
+      if (kind === 'real') data.logs = data.logs.filter(x => x.id !== id);
+      else data.skipped = data.skipped.filter(x => x.id !== id);
+      persist();
+      renderAll();
+    }
+
+    function renderStageCard() {
+      const n = data.logs.length;
+      const compCnt = data.logs.filter(x => x.compliant).length;
+      const compPct = n ? Math.round(compCnt / n * 100) : 100;
+      let title = '第一关：守纯度（1–10 笔 · 只盯合规率，不管盈亏）';
+      if (n >= 10 && n < 20) title = '第二关：拿节奏（11–20 笔 · 严守 15m 切屏与三段退出）';
+      else if (n >= 20 && n < 30) title = '第三关：验净 R（21–30 笔 · 合规≥90% 且净 R>0 升级 1R）';
+      else if (n >= 30) title = '🏆 30 笔验证样本已满！请核对净 R 与合规率决定升档';
+      document.getElementById('stageTitle').textContent = title;
+      document.getElementById('stageDone').textContent = n;
+      document.getElementById('stageComp').textContent = compPct + '%';
+      document.getElementById('stageComp').style.color = compPct >= 90 ? 'var(--success)' : 'var(--warning)';
+      document.getElementById('stageBar').style.width = Math.min(100, (n / 30) * 100) + '%';
+    }
+
+    function renderLogSection() {
+      const n = data.logs.length;
+      const totR = data.logs.reduce((s, x) => s + x.r, 0);
+      const compCnt = data.logs.filter(x => x.compliant).length;
+      const compPct = n ? Math.round(compCnt / n * 100) : 100;
+      const netEl = document.getElementById('logNetR');
+      netEl.textContent = `${totR >= 0 ? '+' : ''}${totR.toFixed(1)}R`;
+      netEl.style.color = totR >= 0 ? 'var(--success)' : 'var(--danger)';
+      document.getElementById('logSummarySub').textContent = `${n} 笔实盘 · 合规 ${compPct}%`;
+      document.getElementById('realCnt').textContent = n;
+      document.getElementById('skipCnt').textContent = data.skipped.length;
+
+      // Mode Stats Table
+      const modes = ['S1', 'A1', 'K1', '系统外'];
+      document.getElementById('modeStatsBody').innerHTML = modes.map(m => {
+        const sub = data.logs.filter(x => x.mode === m);
+        const wr = sub.length ? Math.round(sub.filter(x => x.r > 0).length / sub.length * 100) + '%' : '—';
+        const cp = sub.length ? Math.round(sub.filter(x => x.compliant).length / sub.length * 100) + '%' : '—';
+        const sumR = sub.reduce((s, x) => s + x.r, 0);
+        const col = sumR > 0 ? '#34d399' : sumR < 0 ? '#f87171' : 'var(--muted)';
+        return `<tr>
+          <td><span class="badge ${m==='S1'?'b-primary':m==='A1'?'b-success':m==='K1'?'b-warning':'b-danger'}">${m}</span></td>
+          <td>${sub.length}</td><td>${wr}</td><td>${cp}</td>
+          <td style="text-align:right; font-weight:700; color:${col}">${sub.length ? (sumR>=0?'+':'')+sumR.toFixed(1)+'R' : '—'}</td>
+        </tr>`;
+      }).join('');
+
+      // SVG Equity R Curve
+      let acc = 0;
+      const pts = [0];
+      data.logs.forEach(x => { acc += x.r; pts.push(acc); });
+      const minV = Math.min(-1.5, ...pts);
+      const maxV = Math.max(2.5, ...pts);
+      const W = 560, H = 155, px = 38, py = 20;
+      const sx = i => px + (i / Math.max(1, pts.length - 1)) * (W - px * 2);
+      const sy = v => H - py - ((v - minV) / Math.max(0.1, maxV - minV)) * (H - py * 2);
+      const zy = sy(0);
+      const poly = pts.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+      document.getElementById('rCurveSvg').innerHTML = `
+        <line x1="${px}" y1="${zy}" x2="${W-px}" y2="${zy}" stroke="#2c3750" stroke-dasharray="4,4"/>
+        <text x="6" y="${zy+4}" fill="#8b97ad" font-size="12">0R</text>
+        ${pts.length > 1 ? `<polyline points="${poly}" fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : `<text x="200" y="82" fill="#8b97ad" font-size="13">录入第 1 笔后自动绘制净 R 曲线</text>`}
+        ${pts.map((v, i) => i === 0 ? '' : `<circle cx="${sx(i)}" cy="${sy(v)}" r="4.2" fill="${v>=0?'#10b981':'#ef4444'}"/>`).join('')}
+        ${pts.length > 1 ? `<text x="${Math.min(W-52, sx(pts.length-1)-8)}" y="${Math.max(14, sy(acc)-10)}" fill="#eef2f8" font-size="12" font-weight="700">${acc>=0?'+':''}${acc.toFixed(1)}R</text>` : ''}
+      `;
+      renderHistoryTable();
+    }
+
+    function renderHistoryTable() {
+      const body = document.getElementById('historyBody');
+      if (ui.logView === 'real') {
+        if (!data.logs.length) { body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:18px;">暂无实盘记录，打完第 1 笔来此 1 分钟打卡</td></tr>'; return; }
+        body.innerHTML = data.logs.slice().reverse().map((x, idx) => `
+          <tr>
+            <td class="muted">#${data.logs.length - idx}</td>
+            <td><strong>${x.sym}</strong><div class="xs muted">${x.time}${x.note ? ' · ' + x.note : ''}</div></td>
+            <td><span class="badge ${x.mode==='S1'?'b-primary':x.mode==='A1'?'b-success':x.mode==='K1'?'b-warning':'b-danger'}">${x.mode}</span></td>
+            <td>${x.compliant ? '✅ 合规' : '❌ 违规'}</td>
+            <td style="text-align:right;">
+              <strong style="color:${x.r>=0?'#34d399':'#f87171'}">${x.r>=0?'+':''}${x.r.toFixed(1)}R</strong>
+              <button class="xs muted" style="margin-left:8px;" onclick="deleteRecord('real', ${x.id})">删</button>
+            </td>
+          </tr>
+        `).join('');
+      } else {
+        if (!data.skipped.length) { body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:18px;">暂无放弃/错过记录（把忍住没追的单记下来也是高价值样本）</td></tr>'; return; }
+        body.innerHTML = data.skipped.slice().reverse().map((x, idx) => `
+          <tr>
+            <td class="muted">S${data.skipped.length - idx}</td>
+            <td><strong>${x.sym}</strong><div class="xs muted">${x.time}</div></td>
+            <td><span class="badge b-muted">${x.mode}</span></td>
+            <td class="xs muted">${x.note}</td>
+            <td style="text-align:right;"><button class="xs muted" onclick="deleteRecord('skip', ${x.id})">删</button></td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // ==================== COOLDOWN & AMBIENT ====================
+    function promptStopLossLock() {
+      const sym = data.activePos ? data.activePos.sym : (document.getElementById('gateSym').value || '').toUpperCase().trim();
+      const mins = Number(data.settings.cooldownMinutes) || 30;
+      if (sym && data.settings.enforce2hSymLock) {
+        data.symbolLocks[sym] = Date.now() + 2 * 3600 * 1000;
+      }
+      triggerCooldown(mins, `刚被止损 · 强制离屏冷却 ${mins} 分钟`, sym);
+    }
+
+    function triggerCooldown(minutes, reason, sym) {
+      data.cooldown = {
+        unlockAt: Date.now() + minutes * 60000,
+        reason: reason || '物理冷静锁已激活',
+        sym: sym || ''
+      };
+      persist();
+      tickEverySecond();
+      renderWatchlist();
+    }
+
+    let holdTimer = null, holdPct = 0;
+    function startHoldUnlock(e) {
+      if (e) e.preventDefault();
+      holdPct = 0;
+      const bar = document.getElementById('holdBar');
+      if (holdTimer) clearInterval(holdTimer);
+      holdTimer = setInterval(() => {
+        holdPct += 100 / 30; // 3 seconds
+        bar.style.width = Math.min(100, holdPct) + '%';
+        if (holdPct >= 100) {
+          cancelHoldUnlock();
+          data.cooldown.unlockAt = 0;
+          persist();
+          document.getElementById('cooldownOverlay').classList.remove('show');
+        }
+      }, 100);
+    }
+    function cancelHoldUnlock() {
+      if (holdTimer) clearInterval(holdTimer);
+      holdTimer = null; holdPct = 0;
+      document.getElementById('holdBar').style.width = '0%';
+    }
+
+    function openAmbient() {
+      ui.ambientOpen = true;
+      document.getElementById('ambQuote').textContent = AMBIENT_QUOTES[Math.floor(Math.random() * AMBIENT_QUOTES.length)];
+      document.getElementById('ambientOverlay').classList.add('show');
+    }
+    function closeAmbient() {
+      ui.ambientOpen = false;
+      ui.lastActivity = Date.now();
+      document.getElementById('ambientOverlay').classList.remove('show');
+    }
+
+    // ==================== SETTINGS & BACKUP ====================
+    function renderSettings() {
+      document.getElementById('cfgOneR').value = data.settings.oneR;
+      document.getElementById('cfgLev').value = data.settings.leverage;
+      document.getElementById('cfgCoolMin').value = data.settings.cooldownMinutes;
+      document.getElementById('cfgIdleMin').value = data.settings.idleMinutes;
+      document.getElementById('btnToggleOled').textContent = data.settings.oled ? '已开启' : '关闭';
+      document.getElementById('btnToggleOled').className = 'btn btn-sm ' + (data.settings.oled ? 'btn-primary' : 'btn-ghost');
+      document.getElementById('btnToggleSymLock').textContent = data.settings.enforce2hSymLock ? '已开启' : '已解锁';
+      document.getElementById('btnToggleSymLock').className = 'btn btn-sm ' + (data.settings.enforce2hSymLock ? 'btn-success' : 'btn-warning');
+    }
+
+    function saveSettings() {
+      data.settings.oneR = Math.max(0.1, parseFloat(document.getElementById('cfgOneR').value) || 0.5);
+      data.settings.leverage = Math.max(1, Math.min(10, parseInt(document.getElementById('cfgLev').value, 10) || 5));
+      data.settings.cooldownMinutes = Math.max(5, parseInt(document.getElementById('cfgCoolMin').value, 10) || 30);
+      data.settings.idleMinutes = Math.max(0, parseInt(document.getElementById('cfgIdleMin').value, 10) || 0);
+      persist();
+      renderAll();
+    }
+
+    function toggleOled() {
+      data.settings.oled = !data.settings.oled;
+      document.body.classList.toggle('oled', data.settings.oled);
+      persist();
+      renderSettings();
+    }
+
+    function toggleSymLockRule() {
+      data.settings.enforce2hSymLock = !data.settings.enforce2hSymLock;
+      persist();
+      renderSettings();
+      renderWatchlist();
+    }
+
+    function startNewTradingDay() {
+      if (!confirm('确认开启新交易日？今日已用单量与今日净 R 将归零（30 笔历史库完整保留）。')) return;
+      data.dayKey = todayKey();
+      data.tradesUsedToday = 0;
+      data.k1UsedToday = 0;
+      data.todayR = 0;
+      persist();
+      renderAll();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ipad-cockpit-backup-${todayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.settings || !Array.isArray(parsed.logs)) throw new Error('格式不对');
+          data = Object.assign(JSON.parse(JSON.stringify(DEFAULT_DATA)), parsed);
+          persist();
+          renderAll();
+          alert('✅ 备份恢复成功！');
+        } catch (e) {
+          alert('❌ 导入失败：JSON 文件格式无效');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAllData() {
+      if (!confirm('确定要清空全部本地交易记录、观察池与配置吗？建议先导出备份！')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      renderAll();
+    }
+
+    // ==================== RENDER ALL & INIT ====================
+    function renderAll() {
+      document.body.classList.toggle('oled', !!data.settings.oled);
+      renderTopBar();
+      renderWatchlist();
+      renderStageCard();
+      renderAnchor();
+      renderGateModes();
+      renderGateChecks();
+      updateCalc();
+      renderChaos();
+      setRecType(ui.recType);
+      setLogMode(ui.logMode);
+      setLogComp(ui.logComp);
+      renderLogSection();
+      renderSettings();
+    }
+
+    renderAll();
+    tickEverySecond();
+    requestWakeLock();
+  </script>
+</body>
+</html>
