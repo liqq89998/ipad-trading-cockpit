@@ -228,17 +228,33 @@
     }
     .chart-header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 7px 12px; border-bottom: 1px solid var(--border); font-size: 12px;
+      padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px;
       background: rgba(255,255,255,0.015);
     }
-    canvas.kline { display: block; width: 100%; height: 295px; }
-    canvas.kline.tall { height: 350px; }
+    .chart-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      height: 24px; padding: 0 12px; font-size: 11px; color: var(--muted);
+      background: rgba(8,10,16,0.72); border-bottom: 1px solid rgba(255,255,255,0.04);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    canvas.kline {
+      display: block; width: 100%; height: 300px;
+      touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+    }
+    canvas.kline.tall { height: 375px; }
+    canvas.kline.dragging { cursor: grabbing; }
+    canvas.kline.tool-active { cursor: crosshair; }
+    .immersive canvas.kline { height: 465px; }
+    .immersive canvas.kline.tall { height: 525px; }
+    .immersive #anatomyCard { display: none !important; }
 
     .layer-toggle {
       padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
       background: var(--surface); border: 1px solid var(--border); color: var(--muted);
     }
     .layer-toggle.on { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.45); color: #93c5fd; }
+    .layer-toggle.on-amber { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.55); color: #fde68a; }
+    .layer-toggle.on-cyan  { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.55); color: #67e8f9; }
 
     input[type="range"] {
       -webkit-appearance: none; width: 100%; height: 7px; padding: 0; border: none;
@@ -409,8 +425,9 @@
                 </div>
 
                 <div class="row wrap">
-                  <button id="btnViewDual" class="btn btn-sm btn-primary" onclick="setChartLayout('dual')">4H + 15m 双图联动</button>
+                  <button id="btnViewDual" class="btn btn-sm btn-primary" onclick="setChartLayout('dual')">4H + 右图联动</button>
                   <button id="btnView4h"   class="btn btn-sm btn-ghost"   onclick="setChartLayout('4h')">单看 4H</button>
+                  <button id="btnView1h"   class="btn btn-sm btn-ghost"   onclick="setChartLayout('1h')">单看 1H</button>
                   <button id="btnView15m"  class="btn btn-sm btn-ghost"   onclick="setChartLayout('15m')">单看 15m</button>
                   <button id="btnView5m"   class="btn btn-sm btn-ghost"   onclick="setChartLayout('5m')">单看 5m</button>
                   <button id="btnBlind"    class="btn btn-sm btn-amber"   onclick="toggleBlindMode()">🎯 开启盲测判单</button>
@@ -454,6 +471,29 @@
               <div id="blindFeedback" style="display:none; margin-top:10px;" class="sub sm"></div>
             </div>
 
+            <!-- Row 1.5: Interactive Chart Tool Bar (Pan/Zoom, Measure, Draw Lines, Presets, Immersive) -->
+            <div class="card" style="padding:8px 12px;">
+              <div class="row-b wrap" style="gap:8px;">
+                <div class="row wrap" style="gap:6px;">
+                  <button id="tool-pan"     class="layer-toggle on" onclick="setChartTool('pan')">✋ 平移/缩放</button>
+                  <button id="tool-measure" class="layer-toggle"    onclick="setChartTool('measure')">📐 测距算R</button>
+                  <button id="tool-line"    class="layer-toggle"    onclick="setChartTool('line')">📏 画趋势线</button>
+                  <button id="tool-hline"   class="layer-toggle"    onclick="setChartTool('hline')">━ 画水平线</button>
+                  <button class="layer-toggle" onclick="undoDrawing()">↩ 撤销</button>
+                  <button class="layer-toggle" onclick="clearDrawings()">🗑 清线</button>
+                  <span id="drawCountTag" class="xs muted mono" style="margin-left:2px;"></span>
+                </div>
+                <div class="row wrap" style="gap:6px;">
+                  <button class="layer-toggle" onclick="applyViewPreset('focus')">🔍 局部</button>
+                  <button class="layer-toggle" onclick="applyViewPreset('overview')">🌐 20天全景</button>
+                  <button class="layer-toggle" onclick="zoomCharts(1.3)" title="缩小看更多K线">－</button>
+                  <button class="layer-toggle" onclick="zoomCharts(0.75)" title="放大看K线细节">＋</button>
+                  <button class="layer-toggle" onclick="applyViewPreset('focus')">🎯 复位</button>
+                  <button id="btnImmersive" class="layer-toggle" onclick="toggleImmersive()">⛶ 沉浸大图</button>
+                </div>
+              </div>
+            </div>
+
             <!-- Row 2: Real Candlestick Charts (Dual or Single) -->
             <div id="chartsGrid" class="g12">
               <div id="leftChartCol" class="c6 chart-wrap">
@@ -464,6 +504,7 @@
                   </div>
                   <span id="leftSpanTag" class="xs muted mono"></span>
                 </div>
+                <div id="hudLeft" class="chart-hud mono">拖动画布平移 · 滚轮/双指缩放 · 长按查价 · 双击同步右图</div>
                 <canvas id="canvasLeft" class="kline"></canvas>
               </div>
 
@@ -474,10 +515,12 @@
                     <strong id="rightChartTitle" class="sm"></strong>
                   </div>
                   <div class="row">
+                    <button id="btnRightSub1h" class="btn btn-sm btn-ghost"   style="min-height:26px;padding:2px 8px;" onclick="setRightTf('1h')">1H</button>
                     <button id="btnRightSub15" class="btn btn-sm btn-primary" style="min-height:26px;padding:2px 8px;" onclick="setRightTf('15m')">15m</button>
                     <button id="btnRightSub5"  class="btn btn-sm btn-ghost"   style="min-height:26px;padding:2px 8px;" onclick="setRightTf('5m')">5m</button>
                   </div>
                 </div>
+                <div id="hudRight" class="chart-hud mono">拖动画布平移 · 滚轮/双指缩放 · 左侧4H蓝框实时同步</div>
                 <canvas id="canvasRight" class="kline"></canvas>
               </div>
             </div>
@@ -1040,13 +1083,25 @@
       atlasGroup: 'S1',
       atlasFilter: 'all', // all | pos | neg
       caseId: CASES[0] ? CASES[0].id : '',
-      layout: 'dual', // dual | 4h | 15m | 5m
-      rightTf: '15m', // 15m | 5m
-      replayOffset: 0, // 0 = trigger bar, up to +24 future bars
+      layout: 'dual', // dual | 4h | 1h | 15m | 5m
+      rightTf: '15m', // 1h | 15m | 5m
+      replayOffset: 0,
       autoPlayTimer: null,
       blindMode: false,
       blindAnswered: false,
       layers: { ema: true, zone: true, abc: true, rr: true },
+      tool: 'pan', // pan | measure | line | hline
+      immersive: false,
+      vp: {
+        '4h':  { start: 0, count: 60 },
+        '1h':  { start: 0, count: 60 },
+        '15m': { start: 0, count: 60 },
+        '5m':  { start: 0, count: 60 }
+      },
+      drawings: {}, // key `${caseId}_${tf}` -> array of { type, ... }
+      pendingDraw: null,
+      crosshair: { left: null, right: null },
+      geom: { left: null, right: null },
       pilotMode: 'S1',
       pilotStep: 0,
       rulerSl: 2.5,
@@ -1361,8 +1416,9 @@
     function setChartLayout(lay) {
       playTone('click');
       ui.layout = lay;
-      ['dual','4h','15m','5m'].forEach(k => {
-        document.getElementById('btnView' + (k==='dual'?'Dual':k)).className = 'btn btn-sm ' + (lay===k ? 'btn-primary' : 'btn-ghost');
+      ['dual','4h','1h','15m','5m'].forEach(k => {
+        const el = document.getElementById('btnView' + (k==='dual'?'Dual':k));
+        if (el) el.className = 'btn btn-sm ' + (lay===k ? 'btn-primary' : 'btn-ghost');
       });
       const lc = document.getElementById('leftChartCol');
       const rc = document.getElementById('rightChartCol');
@@ -1371,21 +1427,185 @@
       if (lay === 'dual') {
         lc.style.display = ''; rc.style.display = '';
         lc.className = 'c6 chart-wrap'; rc.className = 'c6 chart-wrap';
-        cL.className = 'kline'; cR.className = 'kline';
+        cL.className = 'kline' + (ui.tool !== 'pan' ? ' tool-active' : '');
+        cR.className = 'kline' + (ui.tool !== 'pan' ? ' tool-active' : '');
       } else {
         lc.style.display = ''; rc.style.display = 'none';
         lc.className = 'c12 chart-wrap';
-        cL.className = 'kline tall';
+        cL.className = 'kline tall' + (ui.tool !== 'pan' ? ' tool-active' : '');
       }
+      ui.pendingDraw = null;
+      ui.crosshair = { left: null, right: null };
+      syncReplaySliderRange();
       setTimeout(drawCharts, 20);
     }
 
     function setRightTf(tf) {
       playTone('click');
       ui.rightTf = tf;
+      document.getElementById('btnRightSub1h').className = 'btn btn-sm ' + (tf==='1h' ?'btn-primary':'btn-ghost');
       document.getElementById('btnRightSub15').className = 'btn btn-sm ' + (tf==='15m'?'btn-primary':'btn-ghost');
       document.getElementById('btnRightSub5').className  = 'btn btn-sm ' + (tf==='5m' ?'btn-primary':'btn-ghost');
+      ui.pendingDraw = null;
+      ui.crosshair.right = null;
+      syncReplaySliderRange();
       drawCharts();
+    }
+
+    function activeReplayTf() {
+      if (ui.layout === 'dual') return ui.rightTf;
+      return ui.layout;
+    }
+
+    function syncReplaySliderRange() {
+      const c = currentCase();
+      if (!c) return;
+      const tf = activeReplayTf();
+      const maxFuture = Math.max(1, c.klines[tf].length - 1 - c.idx[tf]);
+      const sl = document.getElementById('replaySlider');
+      const prevMax = parseInt(sl.max, 10) || maxFuture;
+      const wasFull = ui.replayOffset >= prevMax && prevMax > 0 && ui.replayOffset > 0;
+      sl.max = maxFuture;
+      if (wasFull) ui.replayOffset = maxFuture;
+      else ui.replayOffset = Math.min(ui.replayOffset, maxFuture);
+      sl.value = ui.replayOffset;
+      updateReplayStatusText();
+    }
+
+    function getVisibleCount(c, tf) {
+      const allK = c.klines[tf];
+      const trigIdx = c.idx[tf];
+      const sl = document.getElementById('replaySlider');
+      const maxSl = parseInt(sl.max, 10) || 1;
+      if (ui.replayOffset <= 0) return trigIdx + 1;
+      if (ui.replayOffset >= maxSl) return allK.length;
+      const baseTf = activeReplayTf();
+      if (tf === baseTf) return Math.min(allK.length, trigIdx + 1 + ui.replayOffset);
+      // Real-time timestamp alignment across timeframes!
+      const baseK = c.klines[baseTf];
+      const baseIdx = Math.min(baseK.length - 1, c.idx[baseTf] + ui.replayOffset);
+      const tCut = baseK[baseIdx][0];
+      let cnt = trigIdx + 1;
+      while (cnt < allK.length && allK[cnt][0] <= tCut) cnt++;
+      return Math.min(allK.length, cnt);
+    }
+
+    function clampViewport(c, tf) {
+      const allK = c.klines[tf];
+      const visCnt = getVisibleCount(c, tf);
+      const vp = ui.vp[tf];
+      const minCount = 18;
+      const maxCount = Math.max(minCount, allK.length);
+      vp.count = Math.max(minCount, Math.min(maxCount, vp.count));
+      const minStart = -2;
+      const maxStart = visCnt < allK.length
+        ? Math.max(minStart, visCnt - vp.count * 0.68)
+        : Math.max(minStart, allK.length - vp.count * 0.90);
+      vp.start = Math.max(minStart, Math.min(maxStart, vp.start));
+    }
+
+    function resetViewports(c, mode) {
+      if (!c) return;
+      ['4h','1h','15m','5m'].forEach(tf => {
+        const allK = c.klines[tf];
+        const trig = c.idx[tf];
+        const visCnt = getVisibleCount(c, tf);
+        const spanLen = c.spans[tf] ? (c.spans[tf][1] - c.spans[tf][0]) : 16;
+        if (mode === 'overview') {
+          const cnt = visCnt < allK.length ? Math.min(allK.length, visCnt + Math.round(visCnt * 0.14)) : allK.length;
+          ui.vp[tf] = { start: 0, count: Math.max(40, cnt) };
+        } else {
+          const cnt = Math.max(48, Math.min(76, spanLen + 30));
+          ui.vp[tf] = { start: trig - cnt * 0.70, count: cnt };
+        }
+        clampViewport(c, tf);
+      });
+    }
+
+    function applyViewPreset(mode) {
+      playTone('click');
+      resetViewports(currentCase(), mode);
+      drawCharts();
+    }
+
+    function zoomCharts(factor) {
+      playTone('click');
+      const c = currentCase();
+      if (!c) return;
+      const tfs = ui.layout === 'dual' ? ['4h', ui.rightTf] : [ui.layout];
+      tfs.forEach(tf => {
+        const vp = ui.vp[tf];
+        const center = vp.start + vp.count * 0.55;
+        vp.count *= factor;
+        vp.start = center - vp.count * 0.55;
+        clampViewport(c, tf);
+      });
+      drawCharts();
+    }
+
+    function setChartTool(t) {
+      playTone('click');
+      ui.tool = t;
+      ui.pendingDraw = null;
+      ['pan','measure','line','hline'].forEach(k => {
+        const el = document.getElementById('tool-' + k);
+        if (!el) return;
+        el.className = 'layer-toggle' + (k === t ? (k==='measure'?' on-amber':(k==='line'||k==='hline'?' on-cyan':' on')) : '');
+      });
+      ['canvasLeft','canvasRight'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('tool-active', t !== 'pan');
+      });
+      updateIdleHuds();
+      drawCharts();
+    }
+
+    function toggleImmersive() {
+      playTone('click');
+      ui.immersive = !ui.immersive;
+      document.getElementById('tab-atlas').classList.toggle('immersive', ui.immersive);
+      const b = document.getElementById('btnImmersive');
+      b.classList.toggle('on', ui.immersive);
+      b.textContent = ui.immersive ? '↙ 退出大图' : '⛶ 沉浸大图';
+      setTimeout(drawCharts, 30);
+    }
+
+    function drawKey(cid, tf) { return `${cid}_${tf}`; }
+    function getDrawList(cid, tf) {
+      const k = drawKey(cid, tf);
+      if (!ui.drawings[k]) ui.drawings[k] = [];
+      return ui.drawings[k];
+    }
+    function updateDrawCountTag() {
+      const c = currentCase();
+      const el = document.getElementById('drawCountTag');
+      if (!c || !el) return;
+      const tfs = ui.layout === 'dual' ? ['4h', ui.rightTf] : [ui.layout];
+      const n = tfs.reduce((s, tf) => s + getDrawList(c.id, tf).length, 0);
+      el.textContent = n > 0 ? `已画 ${n} 条` : '';
+    }
+    function undoDrawing() {
+      playTone('click');
+      const c = currentCase();
+      if (!c) return;
+      if (ui.pendingDraw) { ui.pendingDraw = null; drawCharts(); return; }
+      const tfs = ui.layout === 'dual' ? [ui.rightTf, '4h'] : [ui.layout];
+      for (const tf of tfs) {
+        const arr = getDrawList(c.id, tf);
+        if (arr.length) { arr.pop(); break; }
+      }
+      updateDrawCountTag();
+      drawCharts();
+    }
+    function clearDrawings() {
+      playTone('click');
+      const c = currentCase();
+      if (!c) return;
+      ui.pendingDraw = null;
+      ['4h','1h','15m','5m'].forEach(tf => { ui.drawings[drawKey(c.id, tf)] = []; });
+      updateDrawCountTag();
+      drawCharts();
+      showToast('🗑 已清空当前案例手绘线与测距');
     }
 
     function loadCurrentCase() {
@@ -1393,10 +1613,10 @@
       if (!c) return;
       ui.replayOffset = 0;
       ui.blindAnswered = false;
-      const maxFuture = c.klines['15m'].length - 1 - c.idx['15m'];
-      const sl = document.getElementById('replaySlider');
-      sl.max = Math.max(1, maxFuture);
-      sl.value = 0;
+      ui.pendingDraw = null;
+      ui.crosshair = { left: null, right: null };
+      syncReplaySliderRange();
+      resetViewports(c, 'focus');
 
       // Update Blind Banner or Anatomy Card
       const blindBanner = document.getElementById('blindBanner');
@@ -1404,7 +1624,7 @@
       if (ui.blindMode) {
         blindBanner.style.display = 'block';
         document.getElementById('blindStreakText').textContent = `历史盲测准确率：${prefs.blindRight} / ${prefs.blindTotal}`;
-        document.getElementById('blindQuestion').textContent = `观察下方真实 4H 与 15m/5m K 线（提示：${c.analysis.blindHint}）— 换做此刻，你做不做？`;
+        document.getElementById('blindQuestion').textContent = `观察下方真实 4H 与 1H/15m/5m K 线（提示：${c.analysis.blindHint}）— 换做此刻，你做不做？`;
         document.getElementById('blindActions').style.display = 'flex';
         document.getElementById('blindFeedback').style.display = 'none';
         anaCard.style.display = 'none';
@@ -1426,6 +1646,8 @@
       document.getElementById('btnFlipContrast').textContent = c.isPositive ? '⚡ 秒切反面教材 ❌' : '⚡ 秒切合规正例 ✅';
       document.getElementById('btnFlipContrast').className = 'btn btn-sm ' + (c.isPositive ? 'btn-red' : 'btn-green');
 
+      updateDrawCountTag();
+      updateIdleHuds();
       updateReplayStatusText();
       drawCharts();
     }
@@ -1480,6 +1702,18 @@
     function onReplaySlider(val) {
       stopAutoPlay();
       ui.replayOffset = parseInt(val, 10) || 0;
+      const c = currentCase();
+      if (c) {
+        // Gently follow newly revealed bar if it exits right side of viewport
+        ['4h','1h','15m','5m'].forEach(tf => {
+          const vis = getVisibleCount(c, tf);
+          const vp = ui.vp[tf];
+          if (ui.replayOffset > 0 && vis - 1 > vp.start + vp.count * 0.90) {
+            vp.start = vis - 1 - vp.count * 0.84;
+          }
+          clampViewport(c, tf);
+        });
+      }
       updateReplayStatusText();
       drawCharts();
     }
@@ -1490,14 +1724,35 @@
       ui.replayOffset = Math.max(0, Math.min(mx, ui.replayOffset + delta));
       sl.value = ui.replayOffset;
       playTone('click');
+      onReplaySlider(ui.replayOffset);
+    }
+    function resetReplayToTrigger() {
+      stopAutoPlay();
+      ui.replayOffset = 0;
+      document.getElementById('replaySlider').value = 0;
+      resetViewports(currentCase(), 'focus');
       updateReplayStatusText();
       drawCharts();
     }
-    function resetReplayToTrigger() { onReplaySlider(0); document.getElementById('replaySlider').value = 0; }
     function revealAllReplay() {
+      stopAutoPlay();
       const mx = parseInt(document.getElementById('replaySlider').max, 10);
       document.getElementById('replaySlider').value = mx;
-      onReplaySlider(mx);
+      ui.replayOffset = mx;
+      const c = currentCase();
+      if (c) {
+        ['4h','1h','15m','5m'].forEach(tf => {
+          const allK = c.klines[tf];
+          const trig = c.idx[tf];
+          const vp = ui.vp[tf];
+          // Frame trigger + post-trigger outcome cleanly
+          vp.count = Math.max(vp.count, 72);
+          vp.start = Math.max(0, trig - vp.count * 0.42);
+          clampViewport(c, tf);
+        });
+      }
+      updateReplayStatusText();
+      drawCharts();
     }
     function startAutoPlay() {
       stopAutoPlay();
@@ -1509,9 +1764,18 @@
         if (ui.replayOffset >= mx) { stopAutoPlay(); return; }
         ui.replayOffset++;
         document.getElementById('replaySlider').value = ui.replayOffset;
+        const c = currentCase();
+        if (c) {
+          ['4h','1h','15m','5m'].forEach(tf => {
+            const vis = getVisibleCount(c, tf);
+            const vp = ui.vp[tf];
+            if (vis - 1 > vp.start + vp.count * 0.88) vp.start = vis - 1 - vp.count * 0.82;
+            clampViewport(c, tf);
+          });
+        }
         updateReplayStatusText();
         drawCharts();
-      }, 220);
+      }, 150);
     }
     function stopAutoPlay() {
       if (ui.autoPlayTimer) { clearInterval(ui.autoPlayTimer); ui.autoPlayTimer = null; }
@@ -1557,7 +1821,70 @@
       return out;
     }
 
-    function renderKlineCanvas(canvas, c, tf, is4hSynced) {
+    function fmtPrice(pv) {
+      if (!isFinite(pv)) return '—';
+      const a = Math.abs(pv);
+      return a >= 100 ? pv.toFixed(2) : a >= 1 ? pv.toFixed(3) : a >= 0.01 ? pv.toFixed(4) : pv.toFixed(6);
+    }
+
+    function fmtTs(sec, tf, full) {
+      const d = new Date((sec + 8 * 3600) * 1000); // UTC+8
+      const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(d.getUTCDate()).padStart(2, '0');
+      const hh = String(d.getUTCHours()).padStart(2, '0');
+      const mi = String(d.getUTCMinutes()).padStart(2, '0');
+      if (full) return `${mm}-${dd} ${hh}:${mi}`;
+      if (tf === '4h') return `${mm}-${dd}`;
+      if (tf === '1h') return hh === '00' ? `${mm}-${dd}` : `${mm}-${dd} ${hh}h`;
+      return (hh === '00' && mi === '00') ? `${mm}-${dd}` : `${hh}:${mi}`;
+    }
+
+    function fmtDur(bars, tf) {
+      const mins = bars * (tf === '4h' ? 240 : tf === '1h' ? 60 : tf === '15m' ? 15 : 5);
+      if (mins >= 1440) return `${(mins / 1440).toFixed(1)}天`;
+      if (mins >= 60) return `${(mins / 60).toFixed(1)}h`;
+      return `${mins}m`;
+    }
+
+    function updateIdleHuds() {
+      const toolHint = ui.tool === 'measure'
+        ? '📐 测距模式：依次点选起点与终点（算根数 / 涨跌% / R倍数 · Esc取消）'
+        : ui.tool === 'line'
+        ? '📏 趋势线模式：依次点选两点画直线（随K线平移缩放 · Esc取消）'
+        : ui.tool === 'hline'
+        ? '━ 水平线模式：轻点画布任意价格位一键画支撑/阻力线'
+        : null;
+      const hL = document.getElementById('hudLeft');
+      const hR = document.getElementById('hudRight');
+      if (hL && !ui.crosshair.left) {
+        hL.textContent = toolHint || (ui.layout === 'dual'
+          ? '单指拖动平移 · 双指/滚轮缩放 · 长按查价 · 双击4H同步右图'
+          : '单指拖动平移 · 双指/滚轮缩放 · 长按查价 · 双击复位');
+      }
+      if (hR && !ui.crosshair.right) {
+        hR.textContent = toolHint || '单指拖动平移 · 双指/滚轮缩放 · 左侧4H蓝框实时跟随 · 双击复位';
+      }
+    }
+
+    function updateCrosshairHud(side, c, tf, barIdx) {
+      const el = document.getElementById(side === 'left' ? 'hudLeft' : 'hudRight');
+      if (!el || !c) return;
+      const allK = c.klines[tf];
+      const visCnt = getVisibleCount(c, tf);
+      if (barIdx < 0 || barIdx >= visCnt || !allK[barIdx]) {
+        updateIdleHuds();
+        return;
+      }
+      const [ts, o, h, l, cl, v] = allK[barIdx];
+      const chg = o > 0 ? ((cl - o) / o * 100) : 0;
+      const amp = l > 0 ? ((h - l) / l * 100) : 0;
+      const rel = barIdx - c.idx[tf];
+      const relStr = rel === 0 ? '触发柱' : (rel > 0 ? `+${rel}根` : `${rel}根`);
+      const chgCol = (chg >= 0) === (prefs.colorScheme === 'intl') ? '#34d399' : '#f87171';
+      el.innerHTML = `<span style="color:#93c5fd;">${fmtTs(ts, tf, true)}</span> · 开 ${fmtPrice(o)} 高 ${fmtPrice(h)} 低 ${fmtPrice(l)} 收 <strong style="color:${chgCol};">${fmtPrice(cl)} (${chg>=0?'+':''}${chg.toFixed(2)}%)</strong> · 振 ${amp.toFixed(1)}% · 额 ${v}M · <span style="color:#fbbf24;">${relStr}</span>`;
+    }
+
+    function renderKlineCanvas(canvas, c, tf, is4hSynced, side) {
       const rect = canvas.getBoundingClientRect();
       if (rect.width < 20 || rect.height < 20) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1572,221 +1899,373 @@
 
       const allK = c.klines[tf];
       const trigIdx = c.idx[tf];
-      // Scale replay offset proportionally for 4H (1 bar per 4 bars of 15m)
-      const stepAdd = tf === '4h' ? Math.floor(ui.replayOffset / 3) : ui.replayOffset;
-      const visibleCount = Math.min(allK.length, trigIdx + 1 + stepAdd);
-      const visibleK = allK.slice(0, visibleCount);
-      const totalSlots = allK.length;
+      const visibleCount = getVisibleCount(c, tf);
+      clampViewport(c, tf);
+      const vp = ui.vp[tf];
 
-      // Compute Y price bounds over visible bars + entry/stop/t1/t2
+      const padL = 8, padR = 66, padT = 26, padB = 56;
+      const volH = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const priceH = Math.max(40, plotH - volH - 8);
+      const volBaseY = padT + plotH;
+
+      const xOf = i => padL + ((i + 0.5 - vp.start) / vp.count) * plotW;
+      const barStep = plotW / vp.count;
+      const barW = Math.max(1.8, Math.min(18, barStep * 0.68));
+
+      // Visible bar index window inside current viewport
+      const iStart = Math.max(0, Math.floor(vp.start) - 1);
+      const iEnd   = Math.min(visibleCount - 1, Math.ceil(vp.start + vp.count) + 1);
+
+      // Compute dynamic Auto-Y bounds strictly over visible candles in viewport
       let minP = Infinity, maxP = -Infinity, maxV = 0;
-      visibleK.forEach(k => {
+      for (let i = iStart; i <= iEnd; i++) {
+        const k = allK[i];
+        if (!k) continue;
         if (k[3] < minP) minP = k[3];
         if (k[2] > maxP) maxP = k[2];
         if (k[5] > maxV) maxV = k[5];
-      });
-      if (ui.layers.rr && (!ui.blindMode || ui.blindAnswered)) {
+      }
+      if (!isFinite(minP)) {
+        const k0 = allK[Math.min(visibleCount - 1, Math.max(0, trigIdx))];
+        minP = k0[3]; maxP = k0[2]; maxV = k0[5];
+      }
+      const showRR = ui.layers.rr && (!ui.blindMode || ui.blindAnswered);
+      const trigInView = trigIdx >= vp.start - 4 && trigIdx <= vp.start + vp.count + 2;
+      if (showRR && trigInView) {
         minP = Math.min(minP, c.stop, c.t1);
         maxP = Math.max(maxP, c.stop, c.t1);
         if (tf !== '5m') { minP = Math.min(minP, c.t2); maxP = Math.max(maxP, c.t2); }
       }
-      const padP = (maxP - minP) * 0.13 || maxP * 0.02;
+      const padP = (maxP - minP) * 0.12 || maxP * 0.02;
       minP -= padP; maxP += padP;
 
-      const padL = 10, padR = 62, padT = 30, padB = 46;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
-      const volH = 32;
+      const yOf = p => padT + ((maxP - p) / (maxP - minP)) * priceH;
 
-      const xOf = i => padL + ((i + 0.5) / totalSlots) * plotW;
-      const yOf = p => padT + ((maxP - p) / (maxP - minP)) * (plotH - volH - 6);
-      const barW = Math.max(2.5, (plotW / totalSlots) * 0.66);
+      // Save pixel geometry for exact pointer/touch interaction
+      ui.geom[side] = {
+        W, H, padL, padR, padT, padB, plotW, plotH, priceH, volBaseY,
+        minP, maxP, start: vp.start, count: vp.count, tf, visibleCount, totalLen: allK.length
+      };
 
-      // Horizontal subtle grid + price axis
+      // Horizontal price grid + right price axis
       ctx.strokeStyle = 'rgba(255,255,255,0.05)';
       ctx.lineWidth = 1;
       ctx.fillStyle = '#6b778d';
       ctx.font = '11px ui-monospace, monospace';
       for (let g = 0; g <= 4; g++) {
-        const py = padT + (g / 4) * (plotH - volH - 6);
+        const py = padT + (g / 4) * priceH;
         const pv = maxP - (g / 4) * (maxP - minP);
         ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
-        const pStr = pv >= 100 ? pv.toFixed(1) : pv >= 1 ? pv.toFixed(3) : pv >= 0.01 ? pv.toFixed(4) : pv.toFixed(6);
-        ctx.fillText(pStr, W - padR + 5, py + 4);
+        ctx.fillText(fmtPrice(pv), W - padR + 5, py + 4);
       }
 
-      // Synced 15m zoom window highlight on 4H chart
-      if (is4hSynced && tf === '4h' && c.zoom4hRange) {
-        const [zs, ze] = c.zoom4hRange;
-        const zx1 = xOf(zs) - barW, zx2 = xOf(Math.min(ze, visibleCount - 1)) + barW;
-        if (zx2 > zx1) {
-          ctx.fillStyle = 'rgba(59,130,246,0.09)';
-          ctx.fillRect(zx1, padT, zx2 - zx1, plotH);
-          ctx.strokeStyle = 'rgba(59,130,246,0.45)';
-          ctx.setLineDash([4, 3]);
-          ctx.strokeRect(zx1, padT, zx2 - zx1, plotH);
-          ctx.setLineDash([]);
-          // Place zoom badge cleanly at bottom-left above volume bars so it never overlaps T1/T2 labels
-          const zTxt = '右侧 15m 放大区';
-          ctx.font = 'bold 11px sans-serif';
-          const zw = ctx.measureText(zTxt).width + 10;
-          const zbx = Math.max(padL + 2, Math.min(zx1 + 4, W - padR - zw - 4));
-          const zby = padT + plotH - volH - 22;
-          ctx.fillStyle = 'rgba(10,14,22,0.88)';
-          ctx.fillRect(zbx - 3, zby - 11, zw, 15);
-          ctx.fillStyle = '#60a5fa';
-          ctx.fillText(zTxt, zbx + 2, zby);
+      // Vertical time grid + Adaptive X-Axis time labels at bottom
+      const tickStep = Math.max(1, Math.ceil(92 / Math.max(1, barStep)));
+      const firstTick = Math.max(0, Math.ceil(iStart / tickStep) * tickStep);
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.beginPath();
+      ctx.moveTo(padL, volBaseY + 2); ctx.lineTo(W - padR, volBaseY + 2);
+      ctx.stroke();
+      ctx.fillStyle = '#6b778d';
+      ctx.font = '10px ui-monospace, monospace';
+      for (let i = firstTick; i <= Math.min(allK.length - 1, Math.ceil(vp.start + vp.count)); i += tickStep) {
+        const txp = xOf(i);
+        if (txp < padL + 16 || txp > W - padR - 24) continue;
+        ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+        ctx.beginPath(); ctx.moveTo(txp, padT); ctx.lineTo(txp, volBaseY); ctx.stroke();
+        const tLbl = fmtTs(allK[i][0], tf, false);
+        const tw = ctx.measureText(tLbl).width;
+        ctx.fillText(tLbl, txp - tw / 2, volBaseY + 16);
+      }
+
+      // Clip plot region cleanly for candles, zones, bands, drawings
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT - 18, plotW, plotH + 20);
+      ctx.clip();
+
+      // Real-time synced right-chart zoom box on 4H chart
+      if (is4hSynced && tf === '4h') {
+        const rTf = ui.rightTf;
+        const rK = c.klines[rTf];
+        const rVis = getVisibleCount(c, rTf);
+        const rvp = ui.vp[rTf];
+        const ri1 = Math.max(0, Math.min(rVis - 1, Math.floor(rvp.start)));
+        const ri2 = Math.max(ri1, Math.min(rVis - 1, Math.ceil(rvp.start + rvp.count)));
+        if (rK[ri1] && rK[ri2]) {
+          const tMin = rK[ri1][0], tMax = rK[ri2][0];
+          let zs = 0, ze = visibleCount - 1;
+          for (let i = 0; i < visibleCount; i++) { if (allK[i][0] <= tMin) zs = i; }
+          for (let i = visibleCount - 1; i >= 0; i--) { if (allK[i][0] <= tMax) { ze = i; break; } }
+          const zx1 = xOf(zs) - barW * 0.6;
+          const zx2 = xOf(Math.max(zs, ze)) + barW * 0.6;
+          if (zx2 > padL && zx1 < W - padR) {
+            ctx.fillStyle = 'rgba(59,130,246,0.10)';
+            ctx.fillRect(zx1, padT, Math.max(6, zx2 - zx1), plotH);
+            ctx.strokeStyle = 'rgba(59,130,246,0.55)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(zx1, padT, Math.max(6, zx2 - zx1), plotH);
+            ctx.setLineDash([]);
+            const zTxt = `右侧 ${rTf.toUpperCase()} 视口`;
+            ctx.font = 'bold 10px sans-serif';
+            const zw = ctx.measureText(zTxt).width + 10;
+            const zbx = Math.max(padL + 4, Math.min(zx1 + 4, W - padR - zw - 4));
+            const zby = padT + priceH - 6;
+            ctx.fillStyle = 'rgba(10,14,22,0.88)';
+            ctx.fillRect(zbx - 3, zby - 11, zw, 14);
+            ctx.fillStyle = '#60a5fa';
+            ctx.fillText(zTxt, zbx + 2, zby);
+          }
         }
       }
 
       // Structural support/resistance bounds
-      if (ui.layers.zone && c.zones[tf]) {
+      if (ui.layers.zone && c.zones[tf] && c.spans[tf]) {
         const [zlo, zhi] = c.zones[tf];
         const yHi = yOf(zhi), yLo = yOf(zlo);
+        const sx1 = xOf(c.spans[tf][0]), sx2 = xOf(trigIdx);
         ctx.fillStyle = 'rgba(59,130,246,0.05)';
-        ctx.fillRect(xOf(c.spans[tf][0]), yHi, xOf(trigIdx) - xOf(c.spans[tf][0]), yLo - yHi);
+        ctx.fillRect(sx1, yHi, sx2 - sx1, yLo - yHi);
         ctx.strokeStyle = 'rgba(148,163,184,0.35)';
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.moveTo(xOf(c.spans[tf][0]), yHi); ctx.lineTo(W - padR, yHi);
-        ctx.moveTo(xOf(c.spans[tf][0]), yLo); ctx.lineTo(W - padR, yLo);
+        ctx.moveTo(sx1, yHi); ctx.lineTo(W - padR, yHi);
+        ctx.moveTo(sx1, yLo); ctx.lineTo(W - padR, yLo);
         ctx.stroke();
         ctx.setLineDash([]);
       }
 
       // Risk (-1R) & Reward (T1/T2) visual bands to the right of trigger
-      const showRR = ui.layers.rr && (!ui.blindMode || ui.blindAnswered);
       if (showRR) {
         const tx = xOf(trigIdx);
         const rx = W - padR;
-        const yE = yOf(c.entry), yS = yOf(c.stop), yT1 = yOf(c.t1), yT2 = yOf(c.t2);
+        if (tx < rx) {
+          const bandX = Math.max(padL, tx);
+          const yE = yOf(c.entry), yS = yOf(c.stop), yT1 = yOf(c.t1), yT2 = yOf(c.t2);
+          ctx.fillStyle = 'rgba(239,68,68,0.15)';
+          ctx.fillRect(bandX, Math.min(yE, yS), rx - bandX, Math.abs(yS - yE));
+          ctx.fillStyle = 'rgba(16,185,129,0.12)';
+          ctx.fillRect(bandX, Math.min(yE, yT1), rx - bandX, Math.abs(yT1 - yE));
+          ctx.fillStyle = 'rgba(16,185,129,0.06)';
+          ctx.fillRect(bandX, Math.min(yT1, yT2), rx - bandX, Math.abs(yT2 - yT1));
 
-        // Red risk band
-        ctx.fillStyle = 'rgba(239,68,68,0.16)';
-        ctx.fillRect(tx, Math.min(yE, yS), rx - tx, Math.abs(yS - yE));
-        // Green T1 band
-        ctx.fillStyle = 'rgba(16,185,129,0.13)';
-        ctx.fillRect(tx, Math.min(yE, yT1), rx - tx, Math.abs(yT1 - yE));
-        // Deeper green T2 band
-        ctx.fillStyle = 'rgba(16,185,129,0.07)';
-        ctx.fillRect(tx, Math.min(yT1, yT2), rx - tx, Math.abs(yT2 - yT1));
+          const usedLabelYs = [];
+          const drawLvl = (y, col, txt) => {
+            if (y < padT || y > padT + priceH) return;
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(bandX, y); ctx.lineTo(rx, y); ctx.stroke();
+            ctx.font = 'bold 11px sans-serif';
+            const tw = ctx.measureText(txt).width + 8;
+            let ly = y - 4;
+            for (let tries = 0; tries < 4; tries++) {
+              if (usedLabelYs.some(u => Math.abs(u - ly) < 14)) ly -= 14;
+              else break;
+            }
+            ly = Math.max(padT + 12, Math.min(padT + priceH - 4, ly));
+            usedLabelYs.push(ly);
+            const lx = Math.max(padL + 4, Math.min(bandX + 6, rx - tw - 2));
+            ctx.fillStyle = 'rgba(10,14,22,0.88)';
+            ctx.fillRect(lx - 3, ly - 11, tw, 14);
+            ctx.fillStyle = col;
+            ctx.fillText(txt, lx + 1, ly);
+          };
+          drawLvl(yS,  '#f87171', `止损 -1R (${c.slPct}%)`);
+          drawLvl(yT1, '#34d399', 'T1 +1.5R (平半保本)');
+          if (tf !== '5m') drawLvl(yT2, '#60a5fa', c.direction==='short' ? 'T2 +2.5R (第一段全平)' : 'T2 +3.5R (留20% 4H肥尾)');
+        }
+      }
 
-        // Lines & collision-free pill labels
-        const usedLabelYs = [];
-        const drawLvl = (y, col, txt) => {
-          if (y < padT || y > padT + plotH - volH) return;
-          ctx.strokeStyle = col; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(tx, y); ctx.lineTo(rx, y); ctx.stroke();
-          ctx.font = 'bold 11px sans-serif';
-          const tw = ctx.measureText(txt).width + 8;
-          let ly = y - 4;
-          for (let tries = 0; tries < 4; tries++) {
-            if (usedLabelYs.some(u => Math.abs(u - ly) < 14)) ly -= 14;
-            else break;
+      // Future masked region curtain (anti-spoiler wall)
+      if (visibleCount < allK.length) {
+        const mx = xOf(visibleCount - 1) + barStep * 0.5;
+        if (mx < W - padR) {
+          const cx = Math.max(padL, mx);
+          ctx.fillStyle = 'rgba(8,10,15,0.58)';
+          ctx.fillRect(cx, padT, W - padR - cx, plotH);
+          ctx.strokeStyle = 'rgba(245,158,11,0.5)';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          if (W - padR - cx > 80) {
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('▶ 未来走势已遮罩', Math.min(W - padR - 114, cx + 10), padT + priceH / 2);
           }
-          ly = Math.max(padT + 12, Math.min(padT + plotH - volH - 4, ly));
-          usedLabelYs.push(ly);
-          const lx = Math.max(padL + 4, Math.min(tx + 6, rx - tw - 2));
-          ctx.fillStyle = 'rgba(10,14,22,0.86)';
-          ctx.fillRect(lx - 3, ly - 11, tw, 14);
-          ctx.fillStyle = col;
-          ctx.fillText(txt, lx + 1, ly);
-        };
-        drawLvl(yS,  '#f87171', `止损 -1R (${c.slPct}%)`);
-        drawLvl(yT1, '#34d399', 'T1 +1.5R (平半保本)');
-        if (tf !== '5m') drawLvl(yT2, '#60a5fa', c.direction==='short' ? 'T2 +2.5R (第一段全平)' : 'T2 +3.5R (留20% 4H肥尾)');
+        }
       }
-
-      // Future masked region curtain
-      if (visibleCount < totalSlots) {
-        const mx = xOf(visibleCount - 1) + barW;
-        ctx.fillStyle = 'rgba(8,10,15,0.55)';
-        ctx.fillRect(mx, padT, W - padR - mx, plotH);
-        ctx.strokeStyle = 'rgba(245,158,11,0.45)';
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, padT + plotH); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('▶ 未来走势已遮罩', Math.min(W - padR - 115, mx + 10), padT + plotH / 2);
-      }
-
-      // Colors (Green up vs Red up)
-      const upCol = prefs.colorScheme === 'intl' ? '#10b981' : '#ef4444';
-      const dnCol = prefs.colorScheme === 'intl' ? '#ef4444' : '#10b981';
 
       // Volume Bars + Candlesticks
-      const volBaseY = H - padB + 22;
-      visibleK.forEach((k, i) => {
+      const upCol = prefs.colorScheme === 'intl' ? '#10b981' : '#ef4444';
+      const dnCol = prefs.colorScheme === 'intl' ? '#ef4444' : '#10b981';
+      for (let i = iStart; i <= iEnd; i++) {
+        const k = allK[i];
+        if (!k) continue;
         const [, o, h, l, cl, v] = k;
         const isUp = cl >= o;
         const col = isUp ? upCol : dnCol;
         const cx = xOf(i);
 
-        // Volume
         const vh = maxV > 0 ? Math.max(2, (v / maxV) * volH) : 2;
         ctx.fillStyle = isUp ? (prefs.colorScheme==='intl'?'rgba(16,185,129,0.28)':'rgba(239,68,68,0.28)')
                              : (prefs.colorScheme==='intl'?'rgba(239,68,68,0.28)':'rgba(16,185,129,0.28)');
         ctx.fillRect(cx - barW / 2, volBaseY - vh, barW, vh);
 
-        // Wick
-        ctx.strokeStyle = col; ctx.lineWidth = 1.25;
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, Math.min(1.6, barW * 0.22));
         ctx.beginPath(); ctx.moveTo(cx, yOf(h)); ctx.lineTo(cx, yOf(l)); ctx.stroke();
 
-        // Body
         const yO = yOf(o), yC = yOf(cl);
-        const top = Math.min(yO, yC), bh = Math.max(1.6, Math.abs(yC - yO));
+        const top = Math.min(yO, yC), bh = Math.max(1.5, Math.abs(yC - yO));
         ctx.fillStyle = col;
         ctx.fillRect(cx - barW / 2, top, barW, bh);
-      });
+      }
 
       // EMA20
       if (ui.layers.ema) {
         const ema20 = calcEma(allK, 20);
         ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5;
         ctx.beginPath();
-        for (let i = 0; i < visibleCount; i++) {
+        let started = false;
+        for (let i = iStart; i <= iEnd; i++) {
           const ex = xOf(i), ey = yOf(ema20[i]);
-          if (i === 0) ctx.moveTo(ex, ey); else ctx.lineTo(ex, ey);
+          if (!started) { ctx.moveTo(ex, ey); started = true; } else ctx.lineTo(ex, ey);
         }
         ctx.stroke();
       }
 
       // Trigger Vertical Marker
       const tx = xOf(trigIdx);
-      ctx.strokeStyle = 'rgba(59,130,246,0.65)';
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + plotH - volH); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#3b82f6';
-      ctx.beginPath(); ctx.arc(tx, yOf(c.entry), 4.5, 0, Math.PI * 2); ctx.fill();
+      if (tx >= padL && tx <= W - padR) {
+        ctx.strokeStyle = 'rgba(59,130,246,0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + priceH); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath(); ctx.arc(tx, yOf(c.entry), 4.5, 0, Math.PI * 2); ctx.fill();
+      }
 
       // Bar Count Bracket Ruler + A-B-C Markers
-      if (ui.layers.abc) {
+      if (ui.layers.abc && c.spans[tf]) {
         const [sIdx, eIdx, sLabel] = c.spans[tf];
         const bx1 = xOf(sIdx), bx2 = xOf(eIdx);
-        const by = 18;
-        ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(bx1, by + 6); ctx.lineTo(bx1, by); ctx.lineTo(bx2, by); ctx.lineTo(bx2, by + 6);
-        ctx.stroke();
-        ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 11px sans-serif';
-        const tw = ctx.measureText(sLabel).width;
-        ctx.fillText(sLabel, Math.max(padL, Math.min(W - padR - tw - 4, (bx1 + bx2 - tw) / 2)), by - 4);
-
-        if ((tf === '5m' || tf === '15m') && c.abc[tf]) {
+        if (bx2 > padL && bx1 < W - padR) {
+          const by = 18;
+          ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(bx1, by + 6); ctx.lineTo(bx1, by); ctx.lineTo(bx2, by); ctx.lineTo(bx2, by + 6);
+          ctx.stroke();
+          ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 11px sans-serif';
+          const tw = ctx.measureText(sLabel).width;
+          ctx.fillText(sLabel, Math.max(padL, Math.min(W - padR - tw - 4, (bx1 + bx2 - tw) / 2)), by - 4);
+        }
+        if ((tf === '5m' || tf === '15m' || tf === '1h') && c.abc[tf]) {
           const pts = c.abc[tf];
           const drawPt = (idx, txt, col, above) => {
-            if (idx >= visibleCount) return;
+            if (idx < iStart || idx > iEnd || idx >= visibleCount) return;
             const px = xOf(idx);
             const py = above ? yOf(allK[idx][2]) - 8 : yOf(allK[idx][3]) + 14;
             ctx.fillStyle = col; ctx.font = 'bold 12px sans-serif';
-            ctx.fillText(txt, px - 5, Math.max(padT + 12, Math.min(padT + plotH - volH - 4, py)));
+            ctx.fillText(txt, px - 5, Math.max(padT + 12, Math.min(padT + priceH - 4, py)));
           };
           const isLong = c.direction === 'long';
           drawPt(pts.a, 'A', '#94a3b8', !isLong);
           drawPt(pts.b, 'B', '#60a5fa', isLong);
           drawPt(pts.c, 'C', '#34d399', !isLong);
+        }
+      }
+
+      // Custom User Drawings (Trendlines, Horizontal S/R Lines, Measure R-Rulers)
+      const list = getDrawList(c.id, tf).slice();
+      if (ui.pendingDraw && ui.pendingDraw.side === side && ui.pendingDraw.tf === tf) {
+        list.push(ui.pendingDraw);
+      }
+      const riskUnit = Math.abs(c.entry - c.stop) || (c.entry * 0.025);
+      list.forEach(d => {
+        if (d.type === 'hline') {
+          const y = yOf(d.p);
+          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (d.type === 'line') {
+          const x1 = xOf(d.i1), y1 = yOf(d.p1), x2 = xOf(d.i2), y2 = yOf(d.p2);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(x1, y1, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x2, y2, 3.8, 0, Math.PI * 2); ctx.fill();
+        } else if (d.type === 'measure') {
+          const x1 = xOf(d.i1), y1 = yOf(d.p1), x2 = xOf(d.i2), y2 = yOf(d.p2);
+          const up = d.p2 >= d.p1;
+          const bx = Math.min(x1, x2), by = Math.min(y1, y2);
+          const bw = Math.max(2, Math.abs(x2 - x1)), bh = Math.max(2, Math.abs(y2 - y1));
+          ctx.fillStyle = up ? 'rgba(16,185,129,0.16)' : 'rgba(239,68,68,0.16)';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.strokeStyle = up ? '#34d399' : '#f87171';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(bx, by, bw, bh);
+          const bars = Math.max(1, Math.round(Math.abs(d.i2 - d.i1)));
+          const pct = d.p1 > 0 ? ((d.p2 - d.p1) / d.p1 * 100) : 0;
+          const rMul = Math.abs(d.p2 - d.p1) / riskUnit;
+          const tag = `${bars}根 (${fmtDur(bars, tf)}) · ${pct>=0?'+':''}${pct.toFixed(2)}% · ${rMul.toFixed(1)}R`;
+          ctx.font = 'bold 11px ui-monospace, monospace';
+          const tw = ctx.measureText(tag).width + 12;
+          const txp = Math.max(padL + 4, Math.min(W - padR - tw - 4, bx + bw / 2 - tw / 2));
+          const typ = up ? Math.max(padT + 16, by - 6) : Math.min(padT + priceH - 6, by + bh + 16);
+          ctx.fillStyle = up ? 'rgba(5,46,30,0.92)' : 'rgba(69,10,10,0.92)';
+          ctx.fillRect(txp - 4, typ - 12, tw, 17);
+          ctx.strokeStyle = up ? '#34d399' : '#f87171';
+          ctx.strokeRect(txp - 4, typ - 12, tw, 17);
+          ctx.fillStyle = up ? '#6ee7b7' : '#fecaca';
+          ctx.fillText(tag, txp + 2, typ);
+        }
+      });
+
+      ctx.restore(); // end plot clip
+
+      // Right-axis price pills for horizontal lines (outside clip)
+      list.filter(d => d.type === 'hline').forEach(d => {
+        const y = yOf(d.p);
+        if (y < padT || y > padT + priceH) return;
+        ctx.fillStyle = '#0891b2';
+        ctx.fillRect(W - padR + 1, y - 8, padR - 2, 16);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 10px ui-monospace, monospace';
+        ctx.fillText(fmtPrice(d.p), W - padR + 4, y + 3);
+      });
+
+      // Crosshair overlay + axis pills
+      const ch = ui.crosshair[side];
+      if (ch && ch.x >= padL && ch.x <= W - padR && ch.y >= padT && ch.y <= padT + plotH) {
+        ctx.strokeStyle = 'rgba(226,232,240,0.42)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ch.x, padT); ctx.lineTo(ch.x, volBaseY);
+        ctx.moveTo(padL, ch.y); ctx.lineTo(W - padR, ch.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Price pill on right axis
+        if (ch.y <= padT + priceH) {
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(W - padR + 1, ch.y - 8, padR - 2, 16);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 10px ui-monospace, monospace';
+          ctx.fillText(fmtPrice(ch.p), W - padR + 4, ch.y + 3);
+        }
+        // Time pill on bottom axis
+        const bi = Math.max(0, Math.min(allK.length - 1, Math.round(ch.i)));
+        if (allK[bi]) {
+          const tsTxt = fmtTs(allK[bi][0], tf, true);
+          ctx.font = 'bold 10px ui-monospace, monospace';
+          const tw = ctx.measureText(tsTxt).width + 10;
+          const bx = Math.max(padL, Math.min(W - padR - tw, ch.x - tw / 2));
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(bx, volBaseY + 3, tw, 16);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(tsTxt, bx + 5, volBaseY + 14);
         }
       }
     }
@@ -1798,18 +2277,305 @@
       if (ui.layout === 'dual') {
         document.getElementById('leftTfBadge').textContent = '4H 大结构';
         document.getElementById('leftChartTitle').textContent = symTitle;
-        document.getElementById('leftSpanTag').textContent = c.spans['4h'][2];
-        document.getElementById('rightTfBadge').textContent = ui.rightTf + ' 细节确认';
-        document.getElementById('rightChartTitle').textContent = c.spans[ui.rightTf][2];
-        renderKlineCanvas(document.getElementById('canvasLeft'), c, '4h', true);
-        renderKlineCanvas(document.getElementById('canvasRight'), c, ui.rightTf, false);
+        document.getElementById('leftSpanTag').textContent = `${c.spans['4h'][2]} · 共${c.klines['4h'].length}根`;
+        document.getElementById('rightTfBadge').textContent = ui.rightTf.toUpperCase() + ' 细节确认';
+        document.getElementById('rightChartTitle').textContent = `${c.spans[ui.rightTf][2]} · 共${c.klines[ui.rightTf].length}根`;
+        renderKlineCanvas(document.getElementById('canvasLeft'), c, '4h', true, 'left');
+        renderKlineCanvas(document.getElementById('canvasRight'), c, ui.rightTf, false, 'right');
       } else {
         document.getElementById('leftTfBadge').textContent = ui.layout.toUpperCase() + ' 单图放大';
         document.getElementById('leftChartTitle').textContent = symTitle;
-        document.getElementById('leftSpanTag').textContent = c.spans[ui.layout][2];
-        renderKlineCanvas(document.getElementById('canvasLeft'), c, ui.layout, false);
+        document.getElementById('leftSpanTag').textContent = `${c.spans[ui.layout][2]} · 共${c.klines[ui.layout].length}根`;
+        renderKlineCanvas(document.getElementById('canvasLeft'), c, ui.layout, false, 'left');
+      }
+      updateDrawCountTag();
+    }
+
+    // ==================== TRADINGVIEW-GRADE PAN / PINCH / WHEEL / CROSSHAIR / DRAW ENGINE ====================
+    function canvasCoords(canvas, side, clientX, clientY) {
+      const g = ui.geom[side];
+      if (!g) return null;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const i = g.start + ((x - g.padL) / g.plotW) * g.count - 0.5;
+      const p = g.maxP - ((y - g.padT) / g.priceH) * (g.maxP - g.minP);
+      return { x, y, i, p, g };
+    }
+
+    function syncRightTo4hBar(barIdx4h) {
+      const c = currentCase();
+      if (!c || ui.layout !== 'dual') return;
+      const k4 = c.klines['4h'];
+      const vis4 = getVisibleCount(c, '4h');
+      const idx = Math.max(0, Math.min(vis4 - 1, Math.round(barIdx4h)));
+      const tTarget = k4[idx][0];
+      const rTf = ui.rightTf;
+      const rK = c.klines[rTf];
+      const rVis = getVisibleCount(c, rTf);
+      let rIdx = 0;
+      for (let i = 0; i < rVis; i++) { if (rK[i][0] <= tTarget) rIdx = i; else break; }
+      const rvp = ui.vp[rTf];
+      rvp.start = rIdx - rvp.count * 0.45;
+      clampViewport(c, rTf);
+      playTone('click');
+      drawCharts();
+      showToast(`🔗 右侧 ${rTf.toUpperCase()} 已同步定位至 ${fmtTs(tTarget, '4h', true)}`);
+    }
+
+    function handleDrawTap(side, pt) {
+      const c = currentCase();
+      if (!c || !pt) return;
+      const tf = pt.g.tf;
+      const arr = getDrawList(c.id, tf);
+      if (ui.tool === 'hline') {
+        arr.push({ type: 'hline', p: pt.p });
+        playTone('click');
+        updateDrawCountTag();
+        drawCharts();
+        return;
+      }
+      if (ui.tool === 'line' || ui.tool === 'measure') {
+        if (!ui.pendingDraw || ui.pendingDraw.side !== side || ui.pendingDraw.tf !== tf) {
+          ui.pendingDraw = { side, tf, type: ui.tool, i1: pt.i, p1: pt.p, i2: pt.i, p2: pt.p };
+          playTone('click');
+          drawCharts();
+        } else {
+          arr.push({ type: ui.tool, i1: ui.pendingDraw.i1, p1: ui.pendingDraw.p1, i2: pt.i, p2: pt.p });
+          ui.pendingDraw = null;
+          playTone('chime');
+          updateDrawCountTag();
+          drawCharts();
+        }
       }
     }
+
+    function bindChartInteractions(canvas, side) {
+      let dragging = false, dragX = 0, dragStart = 0;
+      let pinchDist = 0, pinchStartCount = 60, pinchAnchorI = 0, pinchAnchorFrac = 0.5;
+      let longPressTimer = null, touchCrosshair = false, lastTapTime = 0;
+      let vel = 0, lastMoveX = 0, lastMoveT = 0, inertiaRaf = null;
+
+      const stopInertia = () => { if (inertiaRaf) { cancelAnimationFrame(inertiaRaf); inertiaRaf = null; } };
+
+      // Desktop Mouse
+      canvas.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        stopInertia();
+        const pt = canvasCoords(canvas, side, e.clientX, e.clientY);
+        if (!pt) return;
+        if (ui.tool !== 'pan') { handleDrawTap(side, pt); return; }
+        dragging = true;
+        dragX = e.clientX;
+        dragStart = ui.vp[pt.g.tf].start;
+        canvas.classList.add('dragging');
+      });
+
+      window.addEventListener('mousemove', e => {
+        const c = currentCase();
+        if (!c) return;
+        if (dragging) {
+          const g = ui.geom[side];
+          if (!g) return;
+          const dx = e.clientX - dragX;
+          ui.vp[g.tf].start = dragStart - (dx / g.plotW) * g.count;
+          clampViewport(c, g.tf);
+          drawCharts();
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+          const pt = canvasCoords(canvas, side, e.clientX, e.clientY);
+          if (!pt) return;
+          ui.crosshair[side] = { x: pt.x, y: pt.y, i: pt.i, p: pt.p };
+          if (ui.pendingDraw && ui.pendingDraw.side === side && ui.pendingDraw.tf === pt.g.tf) {
+            ui.pendingDraw.i2 = pt.i; ui.pendingDraw.p2 = pt.p;
+          }
+          updateCrosshairHud(side, c, pt.g.tf, Math.round(pt.i));
+          drawCharts();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (dragging) { dragging = false; canvas.classList.remove('dragging'); }
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (ui.crosshair[side]) {
+          ui.crosshair[side] = null;
+          updateIdleHuds();
+          drawCharts();
+        }
+      });
+
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        stopInertia();
+        const c = currentCase();
+        const pt = canvasCoords(canvas, side, e.clientX, e.clientY);
+        if (!c || !pt) return;
+        const vp = ui.vp[pt.g.tf];
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) {
+          vp.start += (e.deltaX / pt.g.plotW) * vp.count * 0.9;
+        } else {
+          const factor = e.deltaY > 0 ? 1.16 : 0.86;
+          const frac = Math.max(0.05, Math.min(0.95, (pt.x - pt.g.padL) / pt.g.plotW));
+          const anchorI = vp.start + frac * vp.count;
+          vp.count *= factor;
+          clampViewport(c, pt.g.tf);
+          vp.start = anchorI - frac * vp.count;
+        }
+        clampViewport(c, pt.g.tf);
+        drawCharts();
+      }, { passive: false });
+
+      canvas.addEventListener('dblclick', e => {
+        if (ui.tool !== 'pan') return;
+        const pt = canvasCoords(canvas, side, e.clientX, e.clientY);
+        if (!pt) return;
+        if (side === 'left' && ui.layout === 'dual') {
+          syncRightTo4hBar(pt.i);
+        } else {
+          playTone('click');
+          const c = currentCase();
+          const tf = pt.g.tf;
+          const spanLen = c.spans[tf] ? (c.spans[tf][1] - c.spans[tf][0]) : 16;
+          const cnt = Math.max(48, Math.min(76, spanLen + 30));
+          ui.vp[tf] = { start: c.idx[tf] - cnt * 0.70, count: cnt };
+          clampViewport(c, tf);
+          drawCharts();
+        }
+      });
+
+      // iPad / Touch Gestures (1-finger pan + inertia, 2-finger pinch zoom, long-press crosshair, double-tap)
+      canvas.addEventListener('touchstart', e => {
+        e.preventDefault();
+        stopInertia();
+        clearTimeout(longPressTimer);
+        const c = currentCase();
+        if (!c) return;
+        if (e.touches.length === 2) {
+          dragging = false; touchCrosshair = false;
+          const t1 = e.touches[0], t2 = e.touches[1];
+          pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const pt = canvasCoords(canvas, side, midX, (t1.clientY + t2.clientY) / 2);
+          if (!pt) return;
+          pinchStartCount = ui.vp[pt.g.tf].count;
+          pinchAnchorFrac = Math.max(0.05, Math.min(0.95, (pt.x - pt.g.padL) / pt.g.plotW));
+          pinchAnchorI = ui.vp[pt.g.tf].start + pinchAnchorFrac * pinchStartCount;
+          return;
+        }
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          const pt = canvasCoords(canvas, side, t.clientX, t.clientY);
+          if (!pt) return;
+          if (ui.tool !== 'pan') { handleDrawTap(side, pt); return; }
+          const now = Date.now();
+          if (now - lastTapTime < 280) {
+            lastTapTime = 0;
+            if (side === 'left' && ui.layout === 'dual') syncRightTo4hBar(pt.i);
+            else applyViewPreset('focus');
+            return;
+          }
+          lastTapTime = now;
+          dragging = true;
+          dragX = t.clientX;
+          lastMoveX = t.clientX; lastMoveT = now; vel = 0;
+          dragStart = ui.vp[pt.g.tf].start;
+          longPressTimer = setTimeout(() => {
+            dragging = false;
+            touchCrosshair = true;
+            ui.crosshair[side] = { x: pt.x, y: pt.y, i: pt.i, p: pt.p };
+            updateCrosshairHud(side, c, pt.g.tf, Math.round(pt.i));
+            playTone('click');
+            drawCharts();
+          }, 260);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        const c = currentCase();
+        if (!c) return;
+        if (e.touches.length === 2 && pinchDist > 0) {
+          const t1 = e.touches[0], t2 = e.touches[1];
+          const currDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          const g = ui.geom[side];
+          if (!g) return;
+          const vp = ui.vp[g.tf];
+          vp.count = pinchStartCount * (pinchDist / currDist);
+          clampViewport(c, g.tf);
+          vp.start = pinchAnchorI - pinchAnchorFrac * vp.count;
+          clampViewport(c, g.tf);
+          drawCharts();
+          return;
+        }
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          if (touchCrosshair) {
+            const pt = canvasCoords(canvas, side, t.clientX, t.clientY);
+            if (!pt) return;
+            ui.crosshair[side] = { x: pt.x, y: pt.y, i: pt.i, p: pt.p };
+            updateCrosshairHud(side, c, pt.g.tf, Math.round(pt.i));
+            drawCharts();
+            return;
+          }
+          if (dragging) {
+            if (Math.abs(t.clientX - dragX) > 6) clearTimeout(longPressTimer);
+            const g = ui.geom[side];
+            if (!g) return;
+            const now = Date.now();
+            const dt = Math.max(8, now - lastMoveT);
+            vel = (t.clientX - lastMoveX) / dt;
+            lastMoveX = t.clientX; lastMoveT = now;
+            ui.vp[g.tf].start = dragStart - ((t.clientX - dragX) / g.plotW) * g.count;
+            clampViewport(c, g.tf);
+            drawCharts();
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = () => {
+        clearTimeout(longPressTimer);
+        pinchDist = 0;
+        if (touchCrosshair) {
+          touchCrosshair = false;
+          ui.crosshair[side] = null;
+          updateIdleHuds();
+          drawCharts();
+          return;
+        }
+        if (dragging) {
+          dragging = false;
+          const g = ui.geom[side];
+          const c = currentCase();
+          if (g && c && Math.abs(vel) > 0.18) {
+            let v = vel * 16;
+            const glide = () => {
+              v *= 0.90;
+              if (Math.abs(v) < 0.4) return;
+              ui.vp[g.tf].start -= (v / g.plotW) * ui.vp[g.tf].count;
+              clampViewport(c, g.tf);
+              drawCharts();
+              inertiaRaf = requestAnimationFrame(glide);
+            };
+            inertiaRaf = requestAnimationFrame(glide);
+          }
+        }
+      };
+      canvas.addEventListener('touchend', endTouch);
+      canvas.addEventListener('touchcancel', endTouch);
+    }
+
+    bindChartInteractions(document.getElementById('canvasLeft'), 'left');
+    bindChartInteractions(document.getElementById('canvasRight'), 'right');
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && (ui.pendingDraw || ui.tool !== 'pan')) {
+        ui.pendingDraw = null;
+        setChartTool('pan');
+      }
+    });
     window.addEventListener('resize', () => { if (ui.tab === 'atlas') drawCharts(); });
 
     // ==================== MARKET 8 STAGES INTERACTIVE ====================
