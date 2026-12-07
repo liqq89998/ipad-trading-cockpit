@@ -418,9 +418,9 @@
             <div class="card" style="padding:11px 14px;">
               <div class="row-b wrap">
                 <div class="row wrap">
-                  <button id="mp-S1"    class="mode-pill active-S1" onclick="selectAtlasGroup('S1')">S1 收敛再启动 (10)</button>
-                  <button id="mp-A1"    class="mode-pill" onclick="selectAtlasGroup('A1')">A1 主升小分歧 (10)</button>
-                  <button id="mp-K1"    class="mode-pill" onclick="selectAtlasGroup('K1')">K1 高位大分歧空 (8)</button>
+                  <button id="mp-S1"    class="mode-pill active-S1" onclick="selectAtlasGroup('S1')">S1 收敛再启动 (41)</button>
+                  <button id="mp-A1"    class="mode-pill" onclick="selectAtlasGroup('A1')">A1 主升小分歧 (19)</button>
+                  <button id="mp-K1"    class="mode-pill" onclick="selectAtlasGroup('K1')">K1 高位大分歧空 (23)</button>
                   <button id="mp-MICRO" class="mode-pill" onclick="selectAtlasGroup('MICRO')">微观承接与脏图 (8)</button>
                 </div>
 
@@ -441,6 +441,7 @@
                   <button id="flt-all" class="filter-pill on" onclick="setAtlasFilter('all')">全部</button>
                   <button id="flt-pos" class="filter-pill" onclick="setAtlasFilter('pos')">✅ 仅看正例</button>
                   <button id="flt-neg" class="filter-pill" onclick="setAtlasFilter('neg')">❌ 仅看反例</button>
+                  <input id="caseSearchInput" type="text" placeholder="搜币种/形态 (共91例)..." oninput="onCaseSearch(this.value)" style="width:170px; height:28px; padding:2px 9px; border-radius:8px; font-size:12px;" />
                   <span id="caseCountText" class="xs muted mono" style="margin-left:4px;"></span>
                 </div>
                 <div class="row">
@@ -1082,6 +1083,7 @@
       tab: 'atlas',
       atlasGroup: 'S1',
       atlasFilter: 'all', // all | pos | neg
+      atlasSearch: '',
       caseId: CASES[0] ? CASES[0].id : '',
       layout: 'dual', // dual | 4h | 1h | 15m | 5m
       rightTf: '15m', // 1h | 15m | 5m
@@ -1267,9 +1269,26 @@
     function currentCase() { return CASES.find(c => c.id === ui.caseId) || CASES[0]; }
 
     function getFilteredGroupCases() {
-      const grpList = CASES.filter(c => c.group === ui.atlasGroup);
-      if (ui.blindMode || ui.atlasFilter === 'all') return grpList;
-      return grpList.filter(c => ui.atlasFilter === 'pos' ? c.isPositive : !c.isPositive);
+      let grpList = CASES.filter(c => c.group === ui.atlasGroup);
+      if (ui.blindMode) return grpList;
+      if (ui.atlasFilter !== 'all') {
+        grpList = grpList.filter(c => ui.atlasFilter === 'pos' ? c.isPositive : !c.isPositive);
+      }
+      const q = (ui.atlasSearch || '').trim().toLowerCase();
+      if (q) {
+        grpList = grpList.filter(c => `${c.symbol} ${c.shortTitle} ${c.title} ${c.barsTag}`.toLowerCase().includes(q));
+      }
+      return grpList;
+    }
+
+    function onCaseSearch(val) {
+      ui.atlasSearch = val || '';
+      const list = getFilteredGroupCases();
+      if (list.length && !list.some(c => c.id === ui.caseId)) {
+        ui.caseId = list[0].id;
+        loadCurrentCase();
+      }
+      renderCaseChips();
     }
 
     function updateAtlasCounts() {
