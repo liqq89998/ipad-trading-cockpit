@@ -1630,6 +1630,11 @@
     function loadCurrentCase() {
       const c = currentCase();
       if (!c) return;
+      const autoTf = c.abc?.['15m'] ? '15m' : c.abc?.['5m'] ? '5m' : c.abc?.['1h'] ? '1h' : '15m';
+      ui.rightTf = autoTf;
+      document.getElementById('btnRightSub1h').className = 'btn btn-sm ' + (autoTf==='1h' ?'btn-primary':'btn-ghost');
+      document.getElementById('btnRightSub15').className = 'btn btn-sm ' + (autoTf==='15m'?'btn-primary':'btn-ghost');
+      document.getElementById('btnRightSub5').className  = 'btn btn-sm ' + (autoTf==='5m' ?'btn-primary':'btn-ghost');
       ui.replayOffset = 0;
       ui.blindAnswered = false;
       ui.pendingDraw = null;
@@ -2256,6 +2261,25 @@
         ctx.fillText(fmtPrice(d.p), W - padR + 4, y + 3);
       });
 
+      // Subtle non-blocking timeframe watermark on right/detail chart
+      if (!isLeft) {
+        ctx.save();
+        ctx.fillStyle = tf === '5m'
+          ? 'rgba(251,191,36,0.22)'
+          : tf === '1h'
+            ? 'rgba(165,180,252,0.20)'
+            : 'rgba(52,211,153,0.18)';
+        ctx.font = '900 30px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(tf.toUpperCase(), padL + 10, padT + 6);
+        if (c.abc && c.abc[tf]) {
+          ctx.font = 'bold 10.5px ui-monospace, SFMono-Regular, monospace';
+          ctx.fillText('ABCD', padL + 12, padT + 38);
+        }
+        ctx.restore();
+      }
+
       // Crosshair overlay + axis pills
       const ch = ui.crosshair[side];
       if (ch && ch.x >= padL && ch.x <= W - padR && ch.y >= padT && ch.y <= padT + plotH) {
@@ -2297,7 +2321,30 @@
         document.getElementById('leftTfBadge').textContent = '4H 大结构';
         document.getElementById('leftChartTitle').textContent = symTitle;
         document.getElementById('leftSpanTag').textContent = `${c.spans['4h'][2]} · 共${c.klines['4h'].length}根`;
-        document.getElementById('rightTfBadge').textContent = ui.rightTf.toUpperCase() + ' 细节确认';
+        const rBadge = document.getElementById('rightTfBadge');
+        const hasR = Boolean(c.abc && c.abc[ui.rightTf]);
+        rBadge.textContent = (ui.rightTf === '5m' ? '5M 微观触发' : ui.rightTf === '1h' ? '1H 过渡结构' : '15M 细节确认') + (hasR ? ' · 含ABCD' : '');
+        if (ui.rightTf === '5m') {
+          rBadge.className = 'badge';
+          rBadge.style.cssText = 'background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);';
+        } else if (ui.rightTf === '1h') {
+          rBadge.className = 'badge';
+          rBadge.style.cssText = 'background:rgba(99,102,241,0.18);color:#a5b4fc;border:1px solid rgba(99,102,241,0.45);';
+        } else {
+          rBadge.className = 'badge b-green';
+          rBadge.style.cssText = '';
+        }
+        [
+          ['btnRightSub1h', '1h', '1H', '#a5b4fc'],
+          ['btnRightSub15', '15m', '15M', '#34d399'],
+          ['btnRightSub5', '5m', '5M', '#fbbf24']
+        ].forEach(([id, k, lbl, col]) => {
+          const btn = document.getElementById(id);
+          if (!btn) return;
+          const has = Boolean(c.abc && c.abc[k]);
+          btn.innerHTML = has ? `${lbl} <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${col};vertical-align:middle;margin-left:2px;"></span>` : lbl;
+          btn.title = has ? `${lbl} 周期含规整 ABCD` : `切换至 ${lbl}`;
+        });
         document.getElementById('rightChartTitle').textContent = `${c.spans[ui.rightTf][2]} · 共${c.klines[ui.rightTf].length}根`;
         renderKlineCanvas(document.getElementById('canvasLeft'), c, '4h', true, 'left');
         renderKlineCanvas(document.getElementById('canvasRight'), c, ui.rightTf, false, 'right');

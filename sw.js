@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trading-atlas-v2.5.3';
+const CACHE_NAME = 'trading-atlas-v2.6.0';
 const CORE_ASSETS = [
   './',
   './index.html',
