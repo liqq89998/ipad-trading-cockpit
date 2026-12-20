@@ -2262,7 +2262,7 @@
       });
 
       // Subtle non-blocking timeframe watermark on right/detail chart
-      if (!isLeft) {
+      if (!is4hSynced) {
         ctx.save();
         ctx.fillStyle = tf === '5m'
           ? 'rgba(251,191,36,0.22)'
