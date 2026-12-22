@@ -256,6 +256,49 @@
     .layer-toggle.on-amber { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.55); color: #fde68a; }
     .layer-toggle.on-cyan  { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.55); color: #67e8f9; }
 
+    /* ABCD Point Selection Reasons Strip */
+    .abc-panel {
+      margin: 0 0 10px 0; padding: 9px 11px; border-radius: 12px;
+      background: rgba(15,23,42,0.55); border: 1px solid var(--border-hi);
+    }
+    .abc-panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .abc-path {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px;
+      font-size: 11px; font-weight: 800; background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35);
+    }
+    .abc-path.fakeout_reclaim { background: rgba(16,185,129,0.16); color: #6ee7b7; border-color: rgba(16,185,129,0.4); }
+    .abc-path.d_turn { background: rgba(245,158,11,0.16); color: #fde68a; border-color: rgba(245,158,11,0.4); }
+    .abc-path.short_reject { background: rgba(168,85,247,0.16); color: #d8b4fe; border-color: rgba(168,85,247,0.4); }
+    .abc-path.invalid_demo { background: rgba(239,68,68,0.16); color: #fca5a5; border-color: rgba(239,68,68,0.45); }
+    .abc-summary { margin-top: 6px; font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+    .abc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    @media (max-width: 960px) { .abc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .abc-card {
+      text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+      background: rgba(30,41,59,0.68); border: 1px solid var(--border); border-left-width: 3px;
+      color: var(--text); transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .abc-card:hover, .abc-card.active { transform: translateY(-1px); background: rgba(51,65,85,0.75); border-color: #60a5fa; }
+    .abc-card.pt-a { border-left-color: #94a3b8; }
+    .abc-card.pt-b { border-left-color: #60a5fa; }
+    .abc-card.pt-c { border-left-color: #34d399; }
+    .abc-card.pt-d { border-left-color: #fbbf24; }
+    .abc-card.flaw { background: rgba(127,29,29,0.28); border-color: rgba(248,113,113,0.45); border-left-color: #f87171; }
+    .abc-card-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .abc-letter {
+      display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px;
+      border-radius: 5px; font-size: 11px; font-weight: 900; background: rgba(148,163,184,0.2); color: #e2e8f0;
+    }
+    .abc-card.pt-b .abc-letter { background: rgba(59,130,246,0.25); color: #93c5fd; }
+    .abc-card.pt-c .abc-letter { background: rgba(16,185,129,0.25); color: #6ee7b7; }
+    .abc-card.pt-d .abc-letter { background: rgba(245,158,11,0.25); color: #fde68a; }
+    .abc-card.flaw .abc-letter { background: rgba(239,68,68,0.3); color: #fca5a5; }
+    .abc-tag { font-size: 12px; font-weight: 800; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .abc-card.flaw .abc-tag { color: #fecaca; }
+    .abc-coord { font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
+    .abc-why { font-size: 11.5px; color: #cbd5e1; line-height: 1.5; }
+    .abc-card.flaw .abc-why { color: #fecaca; }
+
     input[type="range"] {
       -webkit-appearance: none; width: 100%; height: 7px; padding: 0; border: none;
       border-radius: 99px; background: var(--border-hi);
@@ -562,6 +605,8 @@
                 <button id="btnFlipContrast" class="btn btn-sm btn-red" onclick="flipContrastCase()">⚡ 秒切反面教材对比</button>
               </div>
 
+              <div id="abcReasonStrip"></div>
+
               <div class="g3">
                 <div class="sub stack" style="gap:5px;">
                   <span class="badge b-blue" style="align-self:flex-start;">4H 大逻辑前提</span>
@@ -602,6 +647,8 @@
             <!-- 6 Core Beliefs -->
             <div class="card stack">
               <h2>第一篇 · 道：6 条底层规律与信念</h2>
+              <div id="abcReasonStrip"></div>
+
               <div class="g3">
                 <div class="sub stack" style="gap:4px;"><h3>1. 市场第一</h3><p class="xs muted">市场决定机会，我决定是否参与。绝不因“今天没开单”或“等了三天”而去制造机会。</p></div>
                 <div class="sub stack" style="gap:4px;"><h3>2. 顺势而为</h3><p class="xs muted">顺大势，逆小分歧。小周期承接只是低成本上车工具；K1 逆势空是严格受限的副业，绝不猜顶。</p></div>
@@ -866,6 +913,8 @@
               </div>
 
               <!-- Output Numbers -->
+              <div id="abcReasonStrip"></div>
+
               <div class="g3">
                 <div class="sub"><div class="xs muted">名义仓位</div><div id="rOutNotional" class="lg bold mono" style="margin-top:2px;">20.0 U</div><div id="rOutQty" class="xs muted mono">1R ÷ SL%</div></div>
                 <div class="sub"><div class="xs muted">所需保证金</div><div id="rOutMargin" class="lg bold mono" style="margin-top:2px;">4.00 U</div><div id="rOutMaxL" class="xs mono" style="color:#f87171;">最大亏 -0.5U</div></div>
@@ -1468,6 +1517,7 @@
       ui.pendingDraw = null;
       ui.crosshair.right = null;
       syncReplaySliderRange();
+      renderAbcReasonsStrip();
       drawCharts();
     }
 
@@ -1673,7 +1723,113 @@
       updateDrawCountTag();
       updateIdleHuds();
       updateReplayStatusText();
+      ui.highlightAbc = null;
+      renderAbcReasonsStrip();
       drawCharts();
+    }
+
+    const ABC_PATH_LABELS = {
+      fakeout_reclaim: '假跌破收回',
+      break_b: '破 B 确认',
+      d_turn: 'D 点二次拐头',
+      short_reject: '反抽失败转空',
+      invalid_demo: '伪 ABCD 反例'
+    };
+
+    function toggleAbcPanel() {
+      ui.abcReasonsOpen = ui.abcReasonsOpen === false ? true : false;
+      renderAbcReasonsStrip();
+    }
+
+    function focusAbcPoint(tf, key, barIdx) {
+      const c = currentCase();
+      if (!c) return;
+      if (!ui.layers.abc) toggleLayer('abc');
+      const vp = ui.vp[tf];
+      if (vp) {
+        vp.start = barIdx - vp.count * 0.55;
+        clampViewport(c, tf);
+      }
+      ui.highlightAbc = { tf, key };
+      renderAbcReasonsStrip();
+      drawCharts();
+    }
+
+    function fmtDurAbc(bars, tf) {
+      const mins = bars * (tf === '1h' ? 60 : tf === '15m' ? 15 : 5);
+      if (mins >= 1440) return (mins / 1440).toFixed(1) + '天';
+      if (mins >= 60) return (mins / 60).toFixed(1) + 'h';
+      return mins + 'm';
+    }
+
+    function renderAbcReasonsStrip() {
+      const host = document.getElementById('abcReasonStrip');
+      if (!host) return;
+      const c = currentCase();
+      if (!c || (ui.blindMode && !ui.blindAnswered)) { host.innerHTML = ''; return; }
+      const avail = ['1h', '15m', '5m'].filter(t => c.abc && c.abc[t]);
+      if (!avail.length) { host.innerHTML = ''; return; }
+      const activeTf = ui.layout === 'dual' ? ui.rightTf : (['1h', '15m', '5m'].includes(ui.layout) ? ui.layout : null);
+      const tf = activeTf && c.abc[activeTf] ? activeTf : null;
+
+      if (!tf) {
+        host.innerHTML = `<div class="abc-panel"><div class="abc-panel-head">
+          <div class="xs muted"><strong style="color:#f8fafc;">ABCD 选点理由</strong> · 当前视图无 ABCD，点击切换：</div>
+          <div class="row wrap">${avail.map(t => `<button class="btn btn-sm btn-ghost" onclick="setRightTf('${t}')">切至 ${t.toUpperCase()} ABCD</button>`).join('')}</div>
+        </div></div>`;
+        return;
+      }
+      if (!ui.layers.abc) {
+        host.innerHTML = `<div class="abc-panel"><div class="abc-panel-head">
+          <span class="xs muted">${tf.toUpperCase()} ABCD 选点理由已隐藏（裸K练眼力中）</span>
+          <button class="btn btn-sm btn-ghost" onclick="toggleLayer('abc')">开启 ABCD 图层核对答案</button>
+        </div></div>`;
+        return;
+      }
+
+      const open = ui.abcReasonsOpen !== false;
+      const pts = c.abc[tf];
+      const bars = c.klines[tf] || [];
+      const dIdx = typeof pts.d === 'number' ? pts.d : (c.idx[tf] ?? pts.c);
+      const isLong = c.direction === 'long';
+      const gAB = Math.max(0, pts.b - pts.a), gBC = Math.max(0, pts.c - pts.b), gCD = Math.max(0, dIdx - pts.c), gTot = Math.max(0, dIdx - pts.a);
+      const rhythm = `A→B ${gAB}根(${fmtDurAbc(gAB, tf)}) · B→C ${gBC}根(${fmtDurAbc(gBC, tf)}) · C→D ${gCD}根(${fmtDurAbc(gCD, tf)}) · 总 ${gTot}根(${fmtDurAbc(gTot, tf)})`;
+      const pathBadge = pts.path ? `<span class="abc-path ${pts.path}">${ABC_PATH_LABELS[pts.path] || pts.path}</span>` : '';
+      const tfBtns = avail.length > 1 ? avail.map(t => `<button class="btn btn-sm ${t === tf ? 'btn-primary' : 'btn-ghost'}" onclick="setRightTf('${t}')">${t.toUpperCase()}</button>`).join('') : '';
+
+      const items = [
+        { k: 'a', L: 'A', idx: pts.a, def: isLong ? '止跌锚' : '派发峰', pl: isLong ? '低' : '高', pv: bars[pts.a]?.[isLong ? 3 : 2] },
+        { k: 'b', L: 'B', idx: pts.b, def: isLong ? '结构修复峰' : '破位低点', pl: isLong ? '高' : '低', pv: bars[pts.b]?.[isLong ? 2 : 3] },
+        { k: 'c', L: 'C', idx: pts.c, def: isLong ? '抬底/洗盘锚' : '反抽次高', pl: isLong ? '低' : '高', pv: bars[pts.c]?.[isLong ? 3 : 2] },
+        { k: 'd', L: 'D', idx: dIdx, def: isLong ? '右侧扳机柱' : '转弱触发柱', pl: '收', pv: bars[dIdx]?.[4] ?? c.entry }
+      ];
+
+      const cardsHtml = open ? `
+        ${pts.summary ? `<div class="abc-summary">${pts.summary}</div>` : ''}
+        <div class="abc-grid">${items.map(it => {
+          const r = pts.reasons && pts.reasons[it.k];
+          const bar = bars[it.idx];
+          const ts = bar ? fmtTs(bar[0], tf, true) : '—';
+          const px = it.pv != null ? `${it.pl} ${fmtPrice(it.pv)}` : '—';
+          const act = ui.highlightAbc && ui.highlightAbc.tf === tf && ui.highlightAbc.key === it.k ? 'active' : '';
+          return `<button type="button" class="abc-card pt-${it.k} ${r && r.flaw ? 'flaw' : ''} ${act}" onclick="focusAbcPoint('${tf}','${it.k}',${it.idx})">
+            <div class="abc-card-top"><span class="abc-letter">${it.L}</span><span class="abc-tag">${(r && r.tag) || it.def}</span></div>
+            <div class="abc-coord mono">${ts} · ${px}</div>
+            <div class="abc-why">${(r && r.why) || '已定位结构索引'}</div>
+          </button>`;
+        }).join('')}</div>` : '';
+
+      host.innerHTML = `<div class="abc-panel">
+        <div class="abc-panel-head">
+          <div class="row wrap" style="gap:6px;">
+            <strong class="xs" style="color:#f8fafc;">${tf.toUpperCase()} ABCD 选点拆解</strong>
+            ${pathBadge}
+            <span class="xs muted mono">${rhythm}</span>
+          </div>
+          <div class="row" style="gap:5px;">${tfBtns}<button class="btn btn-sm btn-ghost" onclick="toggleAbcPanel()">${open ? '收起 ▴' : '展开 ▾'}</button></div>
+        </div>
+        ${cardsHtml}
+      </div>`;
     }
 
     function toggleBlindMode() {
@@ -1711,6 +1867,7 @@
         <div class="xs muted" style="margin-top:6px;">${c.analysis.lesson}</div>
       `;
       document.getElementById('anatomyCard').style.display = 'block';
+      renderAbcReasonsStrip();
       // Auto animate future klines reveal!
       startAutoPlay();
     }
@@ -1821,6 +1978,7 @@
       ui.layers[k] = !ui.layers[k];
       document.getElementById('ly-' + k).classList.toggle('on', ui.layers[k]);
       document.getElementById('ly-naked').classList.remove('on');
+      renderAbcReasonsStrip();
       drawCharts();
     }
     function toggleNakedK() {
@@ -1832,6 +1990,7 @@
         document.getElementById('ly-' + k).classList.toggle('on', next);
       });
       document.getElementById('ly-naked').classList.toggle('on', !next);
+      renderAbcReasonsStrip();
       drawCharts();
     }
 
@@ -2188,17 +2347,46 @@
         }
         if ((tf === '5m' || tf === '15m' || tf === '1h') && c.abc[tf]) {
           const pts = c.abc[tf];
-          const drawPt = (idx, txt, col, above) => {
+          const showR = !ui.blindMode || ui.blindAnswered;
+          const reasons = showR ? pts.reasons : null;
+          const hlKey = ui.highlightAbc && ui.highlightAbc.tf === tf ? ui.highlightAbc.key : null;
+          const drawPt = (key, idx, txt, col, above) => {
             if (idx < iStart || idx > iEnd || idx >= visibleCount) return;
             const px = xOf(idx);
-            const py = above ? yOf(allK[idx][2]) - 8 : yOf(allK[idx][3]) + 14;
-            ctx.fillStyle = col; ctx.font = 'bold 12px sans-serif';
-            ctx.fillText(txt, px - 5, Math.max(padT + 12, Math.min(padT + priceH - 4, py)));
+            const anchorP = above ? allK[idx][2] : allK[idx][3];
+            const py = above ? yOf(anchorP) - 8 : yOf(anchorP) + 14;
+            const isFlaw = Boolean(reasons && reasons[key] && reasons[key].flaw);
+            const isHl = hlKey === key;
+            if (isHl) {
+              ctx.save();
+              ctx.strokeStyle = isFlaw ? 'rgba(248,113,113,0.8)' : 'rgba(56,189,248,0.8)';
+              ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+              ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + priceH); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.beginPath(); ctx.arc(px, yOf(anchorP), 10, 0, Math.PI * 2);
+              ctx.fillStyle = isFlaw ? 'rgba(239,68,68,0.22)' : 'rgba(56,189,248,0.22)'; ctx.fill();
+              ctx.stroke(); ctx.restore();
+            }
+            ctx.fillStyle = isFlaw ? '#f87171' : col;
+            ctx.font = isHl ? 'bold 13px sans-serif' : 'bold 12px sans-serif';
+            ctx.fillText(isFlaw ? txt + '!' : txt, px - 5, Math.max(padT + 12, Math.min(padT + priceH - 4, py)));
           };
           const isLong = c.direction === 'long';
-          drawPt(pts.a, 'A', '#94a3b8', !isLong);
-          drawPt(pts.b, 'B', '#60a5fa', isLong);
-          drawPt(pts.c, 'C', '#34d399', !isLong);
+          drawPt('a', pts.a, 'A', '#94a3b8', !isLong);
+          drawPt('b', pts.b, 'B', '#60a5fa', isLong);
+          drawPt('c', pts.c, 'C', '#34d399', !isLong);
+          if (hlKey === 'd') {
+            const dIdx = typeof pts.d === 'number' ? pts.d : trigIdx;
+            if (dIdx >= iStart && dIdx <= iEnd && dIdx < visibleCount) {
+              const px = xOf(dIdx);
+              ctx.save();
+              ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+              ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + priceH); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.beginPath(); ctx.arc(px, yOf(c.entry), 10, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(251,191,36,0.22)'; ctx.fill(); ctx.stroke(); ctx.restore();
+            }
+          }
         }
       }
 
