@@ -2010,14 +2010,15 @@
       return a >= 100 ? pv.toFixed(2) : a >= 1 ? pv.toFixed(3) : a >= 0.01 ? pv.toFixed(4) : pv.toFixed(6);
     }
 
-    function fmtTs(sec, tf, full) {
+    function fmtTs(sec, tf, full, wide) {
       const d = new Date((sec + 8 * 3600) * 1000); // UTC+8
       const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
       const dd = String(d.getUTCDate()).padStart(2, '0');
       const hh = String(d.getUTCHours()).padStart(2, '0');
       const mi = String(d.getUTCMinutes()).padStart(2, '0');
       if (full) return `${mm}-${dd} ${hh}:${mi}`;
-      if (tf === '4h') return `${mm}-${dd}`;
+      if (tf === '4h' || tf === '1d') return `${mm}-${dd}`;
+      if (wide) return `${mm}-${dd} ${hh}:${mi}`;
       if (tf === '1h') return hh === '00' ? `${mm}-${dd}` : `${mm}-${dd} ${hh}h`;
       return (hh === '00' && mi === '00') ? `${mm}-${dd}` : `${hh}:${mi}`;
     }
@@ -2145,7 +2146,7 @@
       }
 
       // Vertical time grid + Adaptive X-Axis time labels at bottom
-      const tickStep = Math.max(1, Math.ceil(92 / Math.max(1, barStep)));
+      const tickStep = Math.max(1, Math.ceil(96 / Math.max(1e-6, barStep)));
       const firstTick = Math.max(0, Math.ceil(iStart / tickStep) * tickStep);
       ctx.strokeStyle = 'rgba(255,255,255,0.04)';
       ctx.beginPath();
@@ -2153,14 +2154,18 @@
       ctx.stroke();
       ctx.fillStyle = '#6b778d';
       ctx.font = '10px ui-monospace, monospace';
+      let lastLabelRight = -Infinity;
       for (let i = firstTick; i <= Math.min(allK.length - 1, Math.ceil(vp.start + vp.count)); i += tickStep) {
         const txp = xOf(i);
-        if (txp < padL + 16 || txp > W - padR - 24) continue;
+        const tLbl = fmtTs(allK[i][0], tf, false, vp.count > 160);
+        const tw = ctx.measureText(tLbl).width;
+        const leftEdge = txp - tw / 2;
+        const rightEdge = txp + tw / 2;
+        if (leftEdge < padL || rightEdge > W - padR || leftEdge < lastLabelRight + 14) continue;
+        lastLabelRight = rightEdge;
         ctx.strokeStyle = 'rgba(255,255,255,0.035)';
         ctx.beginPath(); ctx.moveTo(txp, padT); ctx.lineTo(txp, volBaseY); ctx.stroke();
-        const tLbl = fmtTs(allK[i][0], tf, false);
-        const tw = ctx.measureText(tLbl).width;
-        ctx.fillText(tLbl, txp - tw / 2, volBaseY + 16);
+        ctx.fillText(tLbl, leftEdge, volBaseY + 16);
       }
 
       // Clip plot region cleanly for candles, zones, bands, drawings
